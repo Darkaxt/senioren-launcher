@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
 import com.seniorenlauncher.LauncherApp
+import com.seniorenlauncher.R
 import com.seniorenlauncher.data.model.MedicationLog
 import com.seniorenlauncher.receiver.AlarmReceiver
 import com.seniorenlauncher.util.MedicationAlarmScheduler
@@ -86,9 +88,9 @@ fun AlarmTriggerScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val isMedication = label.startsWith("Medicijn:")
-    val isFindPhone = label.equals("TELEFOON ZOEKEN", ignoreCase = true)
-    val isRemoteMessage = isForcedRemote || activity?.intent?.getStringExtra("agendaTitle") == "BERICHT VAN BEHEERDER"
+    val isMedication = label.startsWith(context.getString(R.string.medication_alarm_prefix))
+    val isFindPhone = label.equals(context.getString(R.string.remote_find_phone_label), ignoreCase = true)
+    val isRemoteMessage = isForcedRemote || activity?.intent?.getStringExtra("agendaTitle") == context.getString(R.string.remote_admin_message_title)
     val medPhotoUri = activity?.intent?.getStringExtra("MED_PHOTO")
     val isAgendaEvent = activity?.intent?.getBooleanExtra("isAgendaEvent", false) ?: false
     val agendaTitle = activity?.intent?.getStringExtra("agendaTitle") ?: ""
@@ -151,15 +153,15 @@ fun AlarmTriggerScreen(
         if (isTtsReady) {
             if (isFindPhone) {
                 while(true) {
-                    tts?.speak("Ik ben hier! Uw telefoon ligt hier!", TextToSpeech.QUEUE_FLUSH, null, "ZOEK")
+                    tts?.speak(appContext.getString(R.string.alarm_trigger_tts_find), TextToSpeech.QUEUE_FLUSH, null, "ZOEK")
                     delay(4000)
                 }
             } else {
                 val msg = when {
-                    isRemoteMessage -> "Bericht van familie: $label"
-                    isMedication -> "Tijd voor uw medicijnen. $label"
-                    isAgendaEvent -> "Herinnering. $label"
-                    else -> "Goedemorgen. Het is tijd voor: $label"
+                    isRemoteMessage -> appContext.getString(R.string.alarm_trigger_tts_remote, label)
+                    isMedication -> appContext.getString(R.string.alarm_trigger_tts_med, label)
+                    isAgendaEvent -> appContext.getString(R.string.alarm_trigger_tts_agenda, label)
+                    else -> appContext.getString(R.string.alarm_trigger_tts_morning, label)
                 }
                 if (isRemoteMessage) {
                     tts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "Msg1")
@@ -212,13 +214,13 @@ fun AlarmTriggerScreen(
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text = when { 
-                isRemoteMessage -> "📩 BERICHT"
-                isMedication -> "💊 MEDICIJNEN"
-                isAgendaEvent -> "📅 AFSPRAAK"
-                isFindPhone -> "🔍 ZOEKEN"
-                else -> "⏰ WEKKER" 
-            }, fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(top = 20.dp))
+            Text(text = stringResource(when { 
+                isRemoteMessage -> R.string.alarm_trigger_header_remote
+                isMedication -> R.string.alarm_trigger_header_med
+                isAgendaEvent -> R.string.alarm_trigger_header_agenda
+                isFindPhone -> R.string.alarm_trigger_header_find
+                else -> R.string.alarm_trigger_header_alarm 
+            }), fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(top = 20.dp))
         }
         
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 8.dp)) {
@@ -243,7 +245,7 @@ fun AlarmTriggerScreen(
                     else handleSnooze(context, label, alarmId, onDismiss)
                     onDismiss()
                 }, modifier = Modifier.fillMaxWidth().height(90.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2B6CB0).copy(alpha = 0.8f)), shape = RoundedCornerShape(24.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Timer, null, modifier = Modifier.size(32.dp)); Spacer(Modifier.width(12.dp)); Text("HERINNER OVER 15 MIN", fontSize = 22.sp, fontWeight = FontWeight.Black) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Timer, null, modifier = Modifier.size(32.dp)); Spacer(Modifier.width(12.dp)); Text(stringResource(R.string.alarm_trigger_snooze), fontSize = 22.sp, fontWeight = FontWeight.Black) }
                 }
             }
             Button(onClick = { 
@@ -255,7 +257,7 @@ fun AlarmTriggerScreen(
                 }
                 onDismiss() 
             }, modifier = Modifier.fillMaxWidth().height(if (isMedication || isRemoteMessage) 150.dp else 120.dp), colors = ButtonDefaults.buttonColors(containerColor = if (isMedication || isAgendaEvent || isFindPhone || isRemoteMessage) Color(0xFF10B981) else Color(0xFFEF4444)), shape = RoundedCornerShape(24.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) { Icon(if (isMedication || isAgendaEvent || isFindPhone || isRemoteMessage) Icons.Default.Check else Icons.Default.AlarmOff, null, modifier = Modifier.size(48.dp)); Spacer(Modifier.width(16.dp)); Text(text = when { isMedication -> "NU INGENOMEN"; isRemoteMessage || isAgendaEvent || isFindPhone -> "BEGREPEN"; else -> "UITZETTEN" }, fontSize = 32.sp, fontWeight = FontWeight.Black) }
+                Row(verticalAlignment = Alignment.CenterVertically) { Icon(if (isMedication || isAgendaEvent || isFindPhone || isRemoteMessage) Icons.Default.Check else Icons.Default.AlarmOff, null, modifier = Modifier.size(48.dp)); Spacer(Modifier.width(16.dp)); Text(text = stringResource(when { isMedication -> R.string.alarm_trigger_btn_taken; isRemoteMessage || isAgendaEvent || isFindPhone -> R.string.alarm_trigger_btn_ok; else -> R.string.alarm_trigger_btn_off }), fontSize = 32.sp, fontWeight = FontWeight.Black) }
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -280,7 +282,7 @@ private suspend fun handleMedicationMissed(appContext: Context, medId: Long) {
             dao.update(med.copy(isPending = false))
             val sosContacts = LauncherApp.instance.database.contactDao().getSosContactsSync()
             if (sosContacts.isNotEmpty()) {
-                val message = "Sionro: Uw familielid heeft het medicijn '${med.name}' NIET ingenomen binnen 5 minuten."
+                val message = appContext.getString(R.string.alarm_trigger_med_missed_sms, med.name)
                 val smsManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) appContext.getSystemService(SmsManager::class.java) else SmsManager.getDefault()
                 sosContacts.forEach { contact -> try { smsManager?.sendTextMessage(contact.phoneNumber, null, message, null, null) } catch (e: Exception) { Log.e("AlarmTrigger", "SMS FOUT") } }
             }
@@ -291,8 +293,8 @@ private suspend fun handleMedicationMissed(appContext: Context, medId: Long) {
 private fun handleSnooze(context: Context, label: String, alarmId: Long, onDismiss: () -> Unit) {
     val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     val snoozeTime = System.currentTimeMillis() + (15 * 60 * 1000L)
-    val intent = Intent(context, AlarmReceiver::class.java).apply { putExtra("ALARM_ID", alarmId); putExtra("ALARM_LABEL", "$label (Sluimer)"); action = "com.seniorenlauncher.ALARM_SNOOZE_$alarmId" }
+    val intent = Intent(context, AlarmReceiver::class.java).apply { putExtra("ALARM_ID", alarmId); putExtra("ALARM_LABEL", context.getString(R.string.alarm_trigger_snooze_suffix, label)); action = "com.seniorenlauncher.ALARM_SNOOZE_$alarmId" }
     val pi = PendingIntent.getBroadcast(context, (alarmId + 9999).toInt(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-    try { alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, snoozeTime, pi); Toast.makeText(context, "Tot over 15 minuten!", Toast.LENGTH_LONG).show() } catch (e: Exception) {}
+    try { alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, snoozeTime, pi); Toast.makeText(context, context.getString(R.string.alarm_trigger_snooze_toast), Toast.LENGTH_LONG).show() } catch (e: Exception) {}
     onDismiss()
 }

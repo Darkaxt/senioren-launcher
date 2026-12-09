@@ -27,12 +27,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.seniorenlauncher.LauncherApp
+import com.seniorenlauncher.R
 import com.seniorenlauncher.ui.components.ScreenHeader
 
 @Composable
@@ -60,17 +62,17 @@ fun StepsScreen(onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 12.dp, vertical = 8.dp)) {
-        ScreenHeader(title = "Stappen", onBack = onBack)
+        ScreenHeader(title = stringResource(R.string.steps_title), onBack = onBack)
         
         if (hasPermission) {
             StepCounterContent()
         } else {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
-                    Text("Toegang tot bewegingsgegevens is nodig om uw stappen te tellen.", textAlign = TextAlign.Center)
+                    Text(stringResource(R.string.steps_perm_desc), textAlign = TextAlign.Center)
                     Spacer(Modifier.height(16.dp))
                     Button(onClick = { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) launcher.launch(Manifest.permission.ACTIVITY_RECOGNITION) }) {
-                        Text("Toestaan")
+                        Text(stringResource(R.string.steps_allow))
                     }
                 }
             }
@@ -110,7 +112,7 @@ fun StepCounterContent() {
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "STAPPEN VANDAAG",
+                    text = stringResource(R.string.steps_today_label),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 2.sp,
@@ -130,13 +132,13 @@ fun StepCounterContent() {
         ) {
             StatCard(
                 modifier = Modifier.weight(1f),
-                label = "Afstand",
+                label = stringResource(R.string.steps_distance_label),
                 value = String.format("%.1f", currentSteps * 0.00075) + " km",
                 color = Color(0xFF3B82F6)
             )
             StatCard(
                 modifier = Modifier.weight(1f),
-                label = "Calorieën",
+                label = stringResource(R.string.steps_calories_label),
                 value = (currentSteps * 0.04).toInt().toString() + " kcal",
                 color = Color(0xFFEF4444)
             )
@@ -154,7 +156,7 @@ fun StepCounterContent() {
                 Icon(Icons.Default.Info, null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(16.dp))
                 Text(
-                    "Blijven bewegen is belangrijk voor uw gezondheid! Probeer elke dag een klein stukje te wandelen.",
+                    stringResource(R.string.steps_health_tip),
                     fontSize = 14.sp,
                     lineHeight = 20.sp
                 )

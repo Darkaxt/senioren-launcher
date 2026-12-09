@@ -9,6 +9,7 @@ import android.os.Environment
 import android.util.Log
 import androidx.core.content.FileProvider
 import com.seniorenlauncher.BuildConfig
+import com.seniorenlauncher.R
 import com.seniorenlauncher.data.api.GitHubRelease
 import com.seniorenlauncher.data.api.GitHubService
 import kotlinx.coroutines.Dispatchers
@@ -80,8 +81,8 @@ class UpdateManager(private val context: Context) {
         }
 
         val request = DownloadManager.Request(Uri.parse(downloadUri))
-            .setTitle("Senioren Launcher Veiligheidsupdate")
-            .setDescription("Nieuwe beveiligde versie ${release.tagName}")
+            .setTitle(context.getString(R.string.update_download_title))
+            .setDescription(context.getString(R.string.update_download_desc, release.tagName))
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, "senioren-launcher-update.apk")
             .setAllowedOverMetered(true)

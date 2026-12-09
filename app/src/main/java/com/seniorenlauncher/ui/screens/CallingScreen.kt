@@ -6,9 +6,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.seniorenlauncher.R
 
 @Composable
 fun CallingScreen(onEnd: () -> Unit) {
@@ -18,8 +20,8 @@ fun CallingScreen(onEnd: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Text("👩‍🦳", fontSize = 64.sp)
         Spacer(Modifier.height(12.dp))
-        Text("Mama", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onBackground)
-        Text("Verbonden • ${"%02d".format(seconds/60)}:${"%02d".format(seconds%60)}",
+        Text(stringResource(R.string.calling_contact_name), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onBackground)
+        Text(stringResource(R.string.calling_connected, "${"%02d".format(seconds/60)}:${"%02d".format(seconds%60)}"),
             fontSize = 16.sp, color = Color(0xFF38A169))
         Spacer(Modifier.height(40.dp))
         Button(onClick = onEnd, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),

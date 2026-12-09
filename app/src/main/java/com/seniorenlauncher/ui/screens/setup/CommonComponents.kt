@@ -51,7 +51,7 @@ fun SetupOptionCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .height(160.dp)
+            .heightIn(min = 160.dp)
             .scale(scale)
             .clickable(interactionSource = interactionSource, indication = null) { onClick() },
         shape = RoundedCornerShape(40.dp),

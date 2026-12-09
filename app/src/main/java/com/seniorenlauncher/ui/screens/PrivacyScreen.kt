@@ -70,13 +70,13 @@ fun PrivacyScreen(onBack: () -> Unit) {
                     val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/cma58/senioren-launcher/blob/main/PRIVACY.md"))
                     context.startActivity(intent)
                 },
-                modifier = Modifier.fillMaxWidth().height(70.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 70.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.filledTonalButtonColors()
             ) {
                 Icon(Icons.Default.OpenInNew, null)
                 Spacer(Modifier.width(12.dp))
-                Text("VOLLEDIGE POLICY OP GITHUB", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.privacy_full_policy_github), fontWeight = FontWeight.Bold)
             }
 
             Text(

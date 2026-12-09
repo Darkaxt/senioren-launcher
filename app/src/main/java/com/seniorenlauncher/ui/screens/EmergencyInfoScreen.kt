@@ -16,7 +16,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
 import com.seniorenlauncher.LauncherApp
+import com.seniorenlauncher.R
 import com.seniorenlauncher.data.model.EmergencyInfo
 import com.seniorenlauncher.data.model.Medication
 import com.seniorenlauncher.ui.components.ScreenHeader
@@ -56,10 +58,11 @@ fun EmergencyInfoScreen(onBack: () -> Unit) {
     val currentInfo = if (isDemoMode) dummyInfo else realInfo ?: EmergencyInfo()
     val medications = if (isDemoMode) dummyMeds else realMedications
     
+    val notSetLabel = stringResource(R.string.emergency_not_set)
     var showEditDialog by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 12.dp, vertical = 8.dp)) {
-        ScreenHeader(title = "Noodinfo", onBack = onBack)
+        ScreenHeader(title = stringResource(R.string.emergency_title), onBack = onBack)
         
         Box(modifier = Modifier.weight(1f)) {
             Column(
@@ -70,24 +73,24 @@ fun EmergencyInfoScreen(onBack: () -> Unit) {
             ) {
                 // Medische informatie
                 EmergencySection(
-                    title = "🏥 Medische informatie",
+                    title = "🏥 " + stringResource(R.string.emergency_section_medical),
                     titleColor = Color(0xFFEF4444),
                     backgroundColor = Color(0xFFEF4444).copy(alpha = 0.1f)
                 ) {
-                    EmergencyRow("Bloedgroep", currentInfo.bloodType)
-                    EmergencyRow("Allergieën", currentInfo.allergies)
-                    EmergencyRow("Aandoeningen", currentInfo.conditions)
-                    EmergencyRow("Pacemaker", if (currentInfo.hasPacemaker) "Ja" else "Nee")
+                    EmergencyRow(stringResource(R.string.emergency_blood_type), currentInfo.bloodType)
+                    EmergencyRow(stringResource(R.string.emergency_allergies), currentInfo.allergies)
+                    EmergencyRow(stringResource(R.string.emergency_conditions), currentInfo.conditions)
+                    EmergencyRow(stringResource(R.string.emergency_pacemaker), stringResource(if (currentInfo.hasPacemaker) R.string.answer_yes else R.string.answer_no))
                 }
 
                 // Medicijnen
                 EmergencySection(
-                    title = "💊 Huidige medicijnen",
+                    title = "💊 " + stringResource(R.string.emergency_section_meds),
                     titleColor = Color(0xFF3B82F6),
                     backgroundColor = Color(0xFF3B82F6).copy(alpha = 0.1f)
                 ) {
                     if (medications.isEmpty()) {
-                        Text("Geen medicijnen geregistreerd", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.emergency_no_meds), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         medications.forEach { med ->
                             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -103,24 +106,24 @@ fun EmergencyInfoScreen(onBack: () -> Unit) {
 
                 // ICE Contacten
                 EmergencySection(
-                    title = "📱 ICE Contacten",
+                    title = "📱 " + stringResource(R.string.emergency_section_ice),
                     titleColor = Color(0xFF10B981),
                     backgroundColor = Color(0xFF10B981).copy(alpha = 0.1f)
                 ) {
-                    EmergencyRow("Naam", currentInfo.iceContactName.ifBlank { "Niet ingesteld" })
-                    EmergencyRow("Telefoonnummer", currentInfo.iceContactPhone.ifBlank { "Niet ingesteld" })
+                    EmergencyRow(stringResource(R.string.emergency_name), currentInfo.iceContactName.ifBlank { notSetLabel })
+                    EmergencyRow(stringResource(R.string.emergency_phone), currentInfo.iceContactPhone.ifBlank { notSetLabel })
                 }
 
                 // Persoonlijke info
                 EmergencySection(
-                    title = "🏠 Persoonlijke info",
+                    title = "🏠 " + stringResource(R.string.emergency_section_personal),
                     titleColor = Color(0xFFF59E0B),
                     backgroundColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                 ) {
-                    EmergencyRow("Naam", currentInfo.fullName)
-                    EmergencyRow("Geboortedatum", currentInfo.birthDate)
-                    EmergencyRow("Adres", currentInfo.address)
-                    EmergencyRow("Huisarts", "${currentInfo.doctorName} — ${currentInfo.doctorPhone}")
+                    EmergencyRow(stringResource(R.string.emergency_name), currentInfo.fullName)
+                    EmergencyRow(stringResource(R.string.emergency_birthdate), currentInfo.birthDate)
+                    EmergencyRow(stringResource(R.string.emergency_address), currentInfo.address)
+                    EmergencyRow(stringResource(R.string.emergency_doctor), "${currentInfo.doctorName} — ${currentInfo.doctorPhone}")
                 }
                 
                 Spacer(Modifier.height(80.dp))
@@ -136,7 +139,7 @@ fun EmergencyInfoScreen(onBack: () -> Unit) {
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     shape = RoundedCornerShape(16.dp)
                 ) {
-                    Icon(Icons.Default.Edit, contentDescription = "Bewerken", modifier = Modifier.size(36.dp))
+                    Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.emergency_edit_cd), modifier = Modifier.size(36.dp))
                 }
             }
         }
@@ -157,32 +160,32 @@ fun EmergencyInfoScreen(onBack: () -> Unit) {
 
         AlertDialog(
             onDismissRequest = { showEditDialog = false },
-            title = { Text("Noodinfo Bewerken", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.emergency_edit_title), fontWeight = FontWeight.Bold) },
             text = {
                 Column(
                     Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Persoonlijk", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Volledige Naam") })
-                    OutlinedTextField(value = birth, onValueChange = { birth = it }, label = { Text("Geboortedatum") })
-                    OutlinedTextField(value = addr, onValueChange = { addr = it }, label = { Text("Adres") })
+                    Text(stringResource(R.string.emergency_section_personal), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.emergency_full_name)) })
+                    OutlinedTextField(value = birth, onValueChange = { birth = it }, label = { Text(stringResource(R.string.emergency_birthdate)) })
+                    OutlinedTextField(value = addr, onValueChange = { addr = it }, label = { Text(stringResource(R.string.emergency_address)) })
                     
                     Spacer(Modifier.height(8.dp))
-                    Text("ICE Contact (In Case of Emergency)", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    OutlinedTextField(value = iceName, onValueChange = { iceName = it }, label = { Text("Naam Contactpersoon") })
-                    OutlinedTextField(value = icePhone, onValueChange = { icePhone = it }, label = { Text("Telefoonnummer Contactpersoon") })
+                    Text(stringResource(R.string.emergency_section_ice), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    OutlinedTextField(value = iceName, onValueChange = { iceName = it }, label = { Text(stringResource(R.string.emergency_ice_name)) })
+                    OutlinedTextField(value = icePhone, onValueChange = { icePhone = it }, label = { Text(stringResource(R.string.emergency_ice_phone)) })
 
                     Spacer(Modifier.height(8.dp))
-                    Text("Medisch", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    OutlinedTextField(value = blood, onValueChange = { blood = it }, label = { Text("Bloedgroep") })
-                    OutlinedTextField(value = allergies, onValueChange = { allergies = it }, label = { Text("Allergieën") })
-                    OutlinedTextField(value = conditions, onValueChange = { conditions = it }, label = { Text("Aandoeningen") })
-                    OutlinedTextField(value = docName, onValueChange = { docName = it }, label = { Text("Huisarts Naam") })
-                    OutlinedTextField(value = docPhone, onValueChange = { docPhone = it }, label = { Text("Huisarts Telefoon") })
+                    Text(stringResource(R.string.emergency_section_medical), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    OutlinedTextField(value = blood, onValueChange = { blood = it }, label = { Text(stringResource(R.string.emergency_blood_type)) })
+                    OutlinedTextField(value = allergies, onValueChange = { allergies = it }, label = { Text(stringResource(R.string.emergency_allergies)) })
+                    OutlinedTextField(value = conditions, onValueChange = { conditions = it }, label = { Text(stringResource(R.string.emergency_conditions)) })
+                    OutlinedTextField(value = docName, onValueChange = { docName = it }, label = { Text(stringResource(R.string.emergency_doctor_name)) })
+                    OutlinedTextField(value = docPhone, onValueChange = { docPhone = it }, label = { Text(stringResource(R.string.emergency_doctor_phone)) })
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = pacemaker, onCheckedChange = { pacemaker = it })
-                        Text("Heeft Pacemaker")
+                        Text(stringResource(R.string.emergency_has_pacemaker))
                     }
                 }
             },
@@ -197,10 +200,10 @@ fun EmergencyInfoScreen(onBack: () -> Unit) {
                         ))
                         showEditDialog = false
                     }
-                }) { Text("Opslaan") }
+                }) { Text(stringResource(R.string.action_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { showEditDialog = false }) { Text("Annuleren") }
+                TextButton(onClick = { showEditDialog = false }) { Text(stringResource(R.string.action_cancel)) }
             }
         )
     }

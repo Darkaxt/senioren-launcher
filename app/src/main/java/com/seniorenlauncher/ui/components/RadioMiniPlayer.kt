@@ -17,10 +17,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.seniorenlauncher.R
 import com.seniorenlauncher.ui.screens.RadioViewModel
 
 @Composable
@@ -64,14 +66,14 @@ fun RadioMiniPlayer(radioVm: RadioViewModel, onOpenRadio: () -> Unit) {
             
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = currentStation?.name ?: "Radio",
+                    text = currentStation?.name ?: stringResource(R.string.radio_default_name),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Black,
                     maxLines = 1,
                     modifier = Modifier.basicMarquee()
                 )
                 Text(
-                    text = if (isPlaying) "Bezig met spelen..." else "Gepauzeerd",
+                    text = stringResource(if (isPlaying) R.string.radio_status_playing else R.string.radio_status_paused),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
@@ -105,7 +107,7 @@ fun RadioMiniPlayer(radioVm: RadioViewModel, onOpenRadio: () -> Unit) {
                 ) {
                     Icon(
                         Icons.Default.Stop,
-                        contentDescription = "Stop",
+                        contentDescription = stringResource(R.string.radio_action_stop),
                         modifier = Modifier.size(40.dp),
                         tint = MaterialTheme.colorScheme.onErrorContainer
                     )

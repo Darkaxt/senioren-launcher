@@ -11,6 +11,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.seniorenlauncher.LauncherApp
+import com.seniorenlauncher.R
 import com.seniorenlauncher.data.model.Conversation
 import com.seniorenlauncher.data.model.SmsMessage
 import kotlinx.coroutines.Dispatchers
@@ -95,7 +96,7 @@ class MessagesViewModel : ViewModel() {
                     while (it.moveToNext()) {
                         val threadId = it.getLong(threadIdIdx)
                         if (!conversationsMap.containsKey(threadId)) {
-                            val address = it.getString(addressIdx) ?: "Onbekend"
+                            val address = it.getString(addressIdx) ?: app.getString(R.string.contact_unknown)
                             val snippet = it.getString(bodyIdx) ?: ""
                             val date = it.getLong(dateIdx)
                             val isRead = it.getInt(readIdx) == 1

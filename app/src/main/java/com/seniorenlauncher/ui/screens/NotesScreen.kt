@@ -15,11 +15,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.seniorenlauncher.LauncherApp
+import com.seniorenlauncher.R
 import com.seniorenlauncher.data.model.Note
 import com.seniorenlauncher.ui.components.ScreenHeader
 import kotlinx.coroutines.launch
@@ -36,15 +38,15 @@ fun NotesScreen(onBack: () -> Unit) {
     var noteToEdit by remember { mutableStateOf<Note?>(null) }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 12.dp, vertical = 8.dp)) {
-        ScreenHeader(title = "Notities", onBack = onBack)
+        ScreenHeader(title = stringResource(R.string.notes_title), onBack = onBack)
         
         if (notes.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("📝", fontSize = 80.sp)
                     Spacer(Modifier.height(16.dp))
-                    Text("Nog geen notities", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Druk op de + knop om te beginnen", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.notes_empty), fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.notes_empty_hint), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         } else {
@@ -74,7 +76,7 @@ fun NotesScreen(onBack: () -> Unit) {
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             shape = RoundedCornerShape(20.dp)
         ) {
-            Icon(Icons.Default.Add, "Nieuwe notitie", modifier = Modifier.size(40.dp))
+            Icon(Icons.Default.Add, stringResource(R.string.notes_new_cd), modifier = Modifier.size(40.dp))
         }
     }
 
@@ -109,12 +111,12 @@ fun NoteCard(note: Note, onClick: () -> Unit, onDelete: () -> Unit) {
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(note.title.ifBlank { "Geen titel" }, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(note.title.ifBlank { stringResource(R.string.notes_no_title) }, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(note.content, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(dateStr, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
             }
             IconButton(onClick = onDelete) {
-                Icon(Icons.Default.Delete, "Verwijder", tint = Color.Red.copy(alpha = 0.7f))
+                Icon(Icons.Default.Delete, stringResource(R.string.notes_delete_cd), tint = Color.Red.copy(alpha = 0.7f))
             }
         }
     }
@@ -127,20 +129,20 @@ fun NoteDialog(note: Note?, onDismiss: () -> Unit, onSave: (String, String) -> U
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (note == null) "Nieuwe Notitie" else "Notitie Bewerken", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(if (note == null) R.string.notes_dialog_new else R.string.notes_dialog_edit), fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Titel") },
+                    label = { Text(stringResource(R.string.notes_field_title)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
                 OutlinedTextField(
                     value = content,
                     onValueChange = { content = it },
-                    label = { Text("Uw tekst...") },
+                    label = { Text(stringResource(R.string.notes_field_content)) },
                     modifier = Modifier.fillMaxWidth().height(200.dp),
                     minLines = 5
                 )
@@ -151,12 +153,12 @@ fun NoteDialog(note: Note?, onDismiss: () -> Unit, onSave: (String, String) -> U
                 onClick = { if (content.isNotBlank() || title.isNotBlank()) onSave(title, content) },
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text("Opslaan", fontSize = 18.sp)
+                Text(stringResource(R.string.notes_save), fontSize = 18.sp)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Annuleren", fontSize = 18.sp)
+                Text(stringResource(R.string.notes_cancel), fontSize = 18.sp)
             }
         }
     )

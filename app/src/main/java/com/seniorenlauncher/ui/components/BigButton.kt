@@ -14,11 +14,15 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -29,9 +33,13 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -50,7 +58,10 @@ fun BigButton(
     onLongClick: (() -> Unit)? = null,
     badge: Int? = null, 
     small: Boolean = false,
-    weatherText: String? = null
+    weatherText: String? = null,
+    /** Height for this tile. Null keeps the fixed default; the home grid passes the height its
+     *  page can actually give, so tiles are never taller than the viewport and clipped. */
+    tileHeight: Dp? = null
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -60,8 +71,16 @@ fun BigButton(
         label = "scale"
     )
     
-    val buttonHeight = if (small) 120.dp else 168.dp
-    val cornerRadius = 40.dp
+    val buttonHeight = tileHeight ?: if (small) 120.dp else 168.dp
+    val cornerRadius = 18.dp
+
+    // Icon-only tiles: the owner asked for no text on the buttons, so the icon gets the whole
+    // tile. A single large white shape on a saturated ground is what she can actually make out, and
+    // the label underneath only shrank it. The label is kept as the tile's accessibility
+    // description so TalkBack and the voice assistant still announce it.
+    val padding = (buttonHeight * 0.12f).coerceIn(8.dp, 22.dp)
+    val iconDp = (buttonHeight * 0.58f).coerceIn(28.dp, if (small) 64.dp else 108.dp)
+    val emojiSp = iconDp.value.sp
 
     Box(
         modifier = modifier
@@ -112,27 +131,31 @@ fun BigButton(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier.fillMaxSize().padding(padding)
         ) {
-            Box(contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
                 if (vectorIcon != null) {
                     Icon(
                         imageVector = vectorIcon,
-                        contentDescription = null,
-                        modifier = Modifier.size(if (small) 44.dp else 60.dp),
+                        contentDescription = label,
+                        modifier = Modifier.size(iconDp),
                         tint = Color.White
                     )
                 } else if (icon != null) {
                     Image(
                         painter = rememberAsyncImagePainter(icon),
-                        contentDescription = null,
-                        modifier = Modifier.size(if (small) 44.dp else 60.dp),
+                        contentDescription = label,
+                        modifier = Modifier.size(iconDp),
                         contentScale = ContentScale.Fit
                     )
                 } else if (emoji != null) {
                     Text(
-                        emoji, 
-                        fontSize = if (small) 40.sp else 56.sp,
+                        emoji,
+                        fontSize = emojiSp,
+                        modifier = Modifier.semantics { contentDescription = label },
                         style = androidx.compose.ui.text.TextStyle(
                             shadow = androidx.compose.ui.graphics.Shadow(
                                 color = Color.Black.copy(alpha = 0.25f),
@@ -142,7 +165,7 @@ fun BigButton(
                         )
                     )
                 }
-                
+
                 if (weatherText != null) {
                     Surface(
                         modifier = Modifier
@@ -153,30 +176,17 @@ fun BigButton(
                         border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.2f))
                     ) {
                         Text(
-                            weatherText, 
-                            color = Color.White, 
-                            fontSize = 15.sp, 
+                            weatherText,
+                            color = Color.White,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.Black,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
                 }
             }
-            
-            Spacer(Modifier.height(14.dp))
-            
-            Text(
-                label.uppercase(), 
-                fontSize = if (small) 15.sp else 19.sp, 
-                fontWeight = FontWeight.Black,
-                color = Color.White, 
-                textAlign = TextAlign.Center, 
-                maxLines = 1,
-                letterSpacing = 1.2.sp,
-                overflow = TextOverflow.Ellipsis
-            )
         }
-        
+
         if (badge != null && badge > 0) {
             Surface(
                 modifier = Modifier
@@ -219,28 +229,34 @@ fun ScreenHeader(title: String, onBack: () -> Unit) {
                 onClick = onBack,
                 modifier = Modifier.size(80.dp),
                 shape = RoundedCornerShape(32.dp),
-                color = Color(0xFF1E293B), // Slate 800
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.1f))
+                // Blue, like the other "go somewhere" controls, and the arrow is an icon rather
+                // than a glyph: a text arrow sits on its baseline and never centres in the button.
+                color = Color(0xFF2563EB),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f))
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        "←", 
-                        fontSize = 44.sp, 
-                        fontWeight = FontWeight.Black, 
-                        color = Color.White
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(44.dp)
                     )
                 }
             }
             Spacer(Modifier.width(24.dp))
+            // Titles wrap onto a second line rather than being cut off. Two attempts at shrinking
+            // the text to fit one line (an onTextLayout feedback loop, then a TextMeasurer) both
+            // left the title ellipsised on the handset, so the header simply gives a long Spanish
+            // heading the room it needs: 26sp, up to two lines, and no ellipsis.
             Text(
-                title, 
-                fontSize = 34.sp,
-                fontWeight = FontWeight.Black, 
+                title,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Black,
                 color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-                lineHeight = 42.sp
+                maxLines = 2,
+                lineHeight = 30.sp,
+                overflow = TextOverflow.Visible,
+                modifier = Modifier.weight(1f)
             )
         }
     }

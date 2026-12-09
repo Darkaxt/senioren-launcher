@@ -9,8 +9,45 @@ import com.seniorenlauncher.data.model.ALL_APPS
 import com.seniorenlauncher.util.AppLauncher
 import kotlinx.coroutines.flow.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Bluetooth
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.Chat
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.LocalHospital
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Sms
+import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+
+/** Line icons for the tiles, as in the agreed layout. An emoji is drawn by the text renderer at a
+ *  fixed line height, which is what pushed the tile labels out of a short tile; a vector icon is
+ *  drawn at exactly the size the tile gives it, and reads as one clear shape rather than a small
+ *  multi-coloured picture. Tiles without an entry here keep their emoji. */
+private val TILE_ICONS: Map<String, ImageVector> = mapOf(
+    "phone" to Icons.Outlined.Call,
+    "whatsapp" to Icons.Outlined.Chat,
+    "sms" to Icons.Outlined.Sms,
+    "contacts" to Icons.Outlined.People,
+    "photos" to Icons.Outlined.Image,
+    "camera" to Icons.Outlined.PhotoCamera,
+    "sos" to Icons.Outlined.Warning,
+    "emergency" to Icons.Outlined.LocalHospital,
+    "settings" to Icons.Outlined.Settings,
+    "wifi" to Icons.Outlined.Wifi,
+    "bluetooth" to Icons.Outlined.Bluetooth,
+    "alarm" to Icons.Outlined.Alarm,
+    "flashlight" to Icons.Outlined.Lightbulb,
+    "remote_support" to Icons.Outlined.Build,
+    "all_apps" to Icons.Outlined.Apps
+)
 
 data class HomeState(
     val settings: AppSettings = AppSettings(),
@@ -56,13 +93,16 @@ class HomeViewModel : ViewModel() {
                 )
             }
 
-        val visibleStandardApps = ALL_APPS.filter { it.id in settings.visibleApps || it.id == "settings" || it.id == "wifi" || it.id == "bluetooth" }.map { 
+        // Only what the caregiver chose. Settings, Wi-Fi and Bluetooth used to be forced onto the
+        // home grid; Settings is now reached by long-pressing the clock, and the other two are
+        // caregiver tasks, so none of them takes a tile from the six she uses.
+        val visibleStandardApps = ALL_APPS.filter { it.id in settings.visibleApps }.map { 
             HomeApp(
                 id = it.id,
-                name = it.name,
+                name = context.getString(it.nameRes),
                 emoji = if (it.id == "weather" && weatherData != null) getHomeWeatherEmoji(weatherData.iconUrl) else it.emoji,
                 icon = null,
-                vectorIcon = if (it.id == "bluetooth") Icons.Default.Bluetooth else null,
+                vectorIcon = TILE_ICONS[it.id],
                 color = Color(it.color),
                 weatherOverlay = if (it.id == "weather" && weatherData != null) "${weatherData.temp.toInt()}°" else null
             )

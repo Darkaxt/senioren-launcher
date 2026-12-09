@@ -19,7 +19,6 @@ class SettingsRepository(private val context: Context) {
     companion object {
         val THEME = stringPreferencesKey("theme")
         val LAYOUT = stringPreferencesKey("layout")
-        val FONT_SIZE = intPreferencesKey("font_size")
         val LANGUAGE = stringPreferencesKey("language")
         val NIGHT_MODE_AUTO = booleanPreferencesKey("night_mode_auto")
         val FALL_DETECTION = booleanPreferencesKey("fall_detection")
@@ -47,7 +46,6 @@ class SettingsRepository(private val context: Context) {
         AppSettings(
             theme = try { AppTheme.valueOf(prefs[THEME] ?: AppTheme.CLASSIC.name) } catch(e: Exception) { AppTheme.CLASSIC },
             layout = try { LayoutType.valueOf(prefs[LAYOUT] ?: LayoutType.GRID_2x3.name) } catch(e: Exception) { LayoutType.GRID_2x3 },
-            fontSize = prefs[FONT_SIZE] ?: 18,
             language = prefs[LANGUAGE] ?: "nl",
             nightModeAuto = prefs[NIGHT_MODE_AUTO] ?: true,
             fallDetectionEnabled = prefs[FALL_DETECTION] ?: false,
@@ -78,7 +76,6 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { prefs ->
             prefs[THEME] = updated.theme.name
             prefs[LAYOUT] = updated.layout.name
-            prefs[FONT_SIZE] = updated.fontSize
             prefs[LANGUAGE] = updated.language
             prefs[NIGHT_MODE_AUTO] = updated.nightModeAuto
             prefs[FALL_DETECTION] = updated.fallDetectionEnabled
@@ -113,10 +110,6 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setLayout(layout: LayoutType) {
         context.dataStore.edit { it[LAYOUT] = layout.name }
-    }
-
-    suspend fun setFontSize(size: Int) {
-        context.dataStore.edit { it[FONT_SIZE] = size }
     }
 
     suspend fun setLanguage(lang: String) {

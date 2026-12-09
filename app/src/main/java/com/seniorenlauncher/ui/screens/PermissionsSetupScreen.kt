@@ -31,10 +31,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.seniorenlauncher.R
 import androidx.core.content.ContextCompat
 
 data class PermissionCategory(
@@ -52,37 +54,36 @@ fun PermissionsSetupScreen(onNext: () -> Unit, isSenior: Boolean = false) {
     val categories = remember(isSenior) {
         val list = mutableListOf<PermissionCategory>()
         
+        // ACCESS_BACKGROUND_LOCATION is deliberately NOT requested here. It is not declared in the
+        // manifest, so the system always returns false for it, which made this step impossible to
+        // complete: the "granted" branch was unreachable and only the skip button advanced the wizard.
+        // SOS location is covered by foreground location plus FOREGROUND_SERVICE_LOCATION. Android also
+        // requires background location to be requested in its own separate step, never bundled here.
         val locationPermissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            locationPermissions.add(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
-        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             locationPermissions.add(Manifest.permission.FOREGROUND_SERVICE_LOCATION)
         }
 
         list.add(PermissionCategory(
-            if (isSenior) "HULP BIJ NOOD" else "LOCATIE", 
-            if (isSenior) "Als u in nood bent, kan de app uw familie vertellen waar u bent." 
-            else "Nodig voor de SOS-functie om uw locatie te bepalen.", 
-            "Privacy: Uw locatie wordt alleen gedeeld tijdens een SOS-oproep.",
+            context.getString(if (isSenior) R.string.perm_location_title_senior else R.string.perm_location_title),
+            context.getString(if (isSenior) R.string.perm_location_desc_senior else R.string.perm_location_desc),
+            context.getString(R.string.perm_location_privacy),
             Icons.Default.LocationOn, 
             locationPermissions
         ))
 
         list.add(PermissionCategory(
-            if (isSenior) "FAMILIE BELLEN" else "TELEFOON", 
-            if (isSenior) "Hiermee kunt u direct uw kinderen of de dokter bellen."
-            else "Om direct vanuit de launcher te bellen.", 
-            "Privacy: De app belt alleen wanneer u zelf op een contact drukt.",
+            context.getString(if (isSenior) R.string.perm_phone_title_senior else R.string.perm_phone_title),
+            context.getString(if (isSenior) R.string.perm_phone_desc_senior else R.string.perm_phone_desc),
+            context.getString(R.string.perm_phone_privacy),
             Icons.Default.Phone, 
             listOf(Manifest.permission.CALL_PHONE)
         ))
 
         list.add(PermissionCategory(
-            if (isSenior) "BERICHTEN" else "SMS SERVICE", 
-            if (isSenior) "Zodat de telefoon een noodbericht kan sturen naar uw familie."
-            else "Nodig voor SOS en batterijwaarschuwingen.", 
-            "Privacy: We lezen NOOIT uw privéberichten.",
+            context.getString(if (isSenior) R.string.perm_sms_title_senior else R.string.perm_sms_title),
+            context.getString(if (isSenior) R.string.perm_sms_desc_senior else R.string.perm_sms_desc),
+            context.getString(R.string.perm_sms_privacy),
             Icons.Default.Sms, 
             listOf(Manifest.permission.SEND_SMS, Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS)
         ))
@@ -94,29 +95,27 @@ fun PermissionsSetupScreen(onNext: () -> Unit, isSenior: Boolean = false) {
             }
             
             list.add(PermissionCategory(
-                "GEZONDHEID", 
-                "Zodat de telefoon uw stapjes kan tellen voor uw dagelijkse beweging.", 
-                "Privacy: Deze gegevens blijven veilig op uw eigen telefoon.",
+                context.getString(R.string.perm_health_title),
+                context.getString(R.string.perm_health_desc),
+                context.getString(R.string.perm_health_privacy),
                 Icons.AutoMirrored.Filled.DirectionsWalk, 
                 healthPermissions
             ))
         }
 
         list.add(PermissionCategory(
-            if (isSenior) "VERGROOTGLAS" else "CAMERA", 
-            if (isSenior) "Zodat u kleine lettertjes makkelijk kunt lezen met de camera."
-            else "Nodig voor het vergrootglas en de zaklamp.", 
-            "Privacy: Er worden geen foto's ongevraagd opgeslagen.",
+            context.getString(if (isSenior) R.string.perm_camera_title_senior else R.string.perm_camera_title),
+            context.getString(if (isSenior) R.string.perm_camera_desc_senior else R.string.perm_camera_desc),
+            context.getString(R.string.perm_camera_privacy),
             Icons.Default.CameraAlt, 
             listOf(Manifest.permission.CAMERA)
         ))
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             list.add(PermissionCategory(
-                if (isSenior) "HERINNERINGEN" else "MELDINGEN", 
-                if (isSenior) "Zodat u een seintje krijgt als het tijd is voor uw medicijnen."
-                else "Nodig voor medicijnalarmen.", 
-                "Privacy: Geen reclame, alleen uw eigen belangrijke meldingen.",
+                context.getString(if (isSenior) R.string.perm_notifications_title_senior else R.string.perm_notifications_title),
+                context.getString(if (isSenior) R.string.perm_notifications_desc_senior else R.string.perm_notifications_desc),
+                context.getString(R.string.perm_notifications_privacy),
                 Icons.Default.Notifications, 
                 listOf(Manifest.permission.POST_NOTIFICATIONS)
             ))
@@ -134,8 +133,10 @@ fun PermissionsSetupScreen(onNext: () -> Unit, isSenior: Boolean = false) {
 
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { results ->
-        isGranted = results.values.all { it }
+    ) {
+        // Re-read the real permission state instead of trusting the result map. A permission that is
+        // already granted, or one the system refuses to report on, must not leave the step stuck.
+        isGranted = checkPermissions(context, currentCategory.permissions)
     }
 
     Box(
@@ -154,7 +155,7 @@ fun PermissionsSetupScreen(onNext: () -> Unit, isSenior: Boolean = false) {
             // Premium Stepper
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = "STAP ${currentStep + 1} VAN ${categories.size}".uppercase(),
+                    text = stringResource(R.string.setup_step_of, currentStep + 1, categories.size).uppercase(),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Black,
                     letterSpacing = 2.sp,
@@ -289,14 +290,14 @@ fun PermissionsSetupScreen(onNext: () -> Unit, isSenior: Boolean = false) {
                         interactionSource = nextInteractionSource,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(90.dp)
+                            .heightIn(min = 90.dp)
                             .scale(nextScale),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
                         shape = RoundedCornerShape(40.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                if (currentStep < categories.size - 1) "VOLGENDE STAP" else "START DE APP", 
+                                stringResource(if (currentStep < categories.size - 1) R.string.setup_next_step else R.string.setup_start_app), 
                                 fontSize = 24.sp, 
                                 fontWeight = FontWeight.Black
                             )
@@ -317,12 +318,12 @@ fun PermissionsSetupScreen(onNext: () -> Unit, isSenior: Boolean = false) {
                         interactionSource = grantInteractionSource,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(90.dp)
+                            .heightIn(min = 90.dp)
                             .scale(grantScale),
                         shape = RoundedCornerShape(40.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6))
                     ) {
-                        Text("JA, DIT IS GOED", fontSize = 24.sp, fontWeight = FontWeight.Black)
+                        Text(stringResource(R.string.setup_yes_ok), fontSize = 24.sp, fontWeight = FontWeight.Black)
                     }
                     
                     TextButton(
@@ -332,7 +333,7 @@ fun PermissionsSetupScreen(onNext: () -> Unit, isSenior: Boolean = false) {
                         modifier = Modifier.align(Alignment.CenterHorizontally)
                     ) {
                         Text(
-                            "NU EVEN NIET", 
+                            stringResource(R.string.setup_not_now), 
                             fontSize = 18.sp, 
                             fontWeight = FontWeight.Black,
                             color = Color(0xFF94A3B8)

@@ -15,6 +15,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.seniorenlauncher.LauncherApp
+import com.seniorenlauncher.R
 import kotlinx.coroutines.*
 
 class StepCounterService : Service(), SensorEventListener {
@@ -33,7 +34,7 @@ class StepCounterService : Service(), SensorEventListener {
         }
 
         val notification = NotificationCompat.Builder(this, LauncherApp.CH_GENERAL)
-            .setContentTitle("Stappenteller actief")
+            .setContentTitle(getString(R.string.service_step_counter_active))
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setOngoing(true)
             .build()

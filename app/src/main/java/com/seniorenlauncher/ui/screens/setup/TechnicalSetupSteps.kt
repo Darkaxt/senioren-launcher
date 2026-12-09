@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -33,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.seniorenlauncher.LauncherApp
+import com.seniorenlauncher.R
 import com.seniorenlauncher.data.model.EmergencyInfo
 import com.seniorenlauncher.data.model.QuickContact
 import com.seniorenlauncher.ui.screens.SettingsViewModel
@@ -78,7 +80,7 @@ fun DefaultAppsSetupScreen(onNext: () -> Unit, isSenior: Boolean = false) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = if (isSenior) "De telefoon veilig maken" else "Standaard Apps",
+            text = stringResource(if (isSenior) R.string.setup_default_apps_title_senior else R.string.setup_default_apps_title),
             fontSize = if (isSenior) 36.sp else 32.sp,
             fontWeight = FontWeight.ExtraBold,
             textAlign = TextAlign.Center,
@@ -88,9 +90,7 @@ fun DefaultAppsSetupScreen(onNext: () -> Unit, isSenior: Boolean = false) {
         Spacer(Modifier.height(16.dp))
         
         Text(
-            text = if (isSenior) 
-                "We maken de Senioren Launcher uw vaste hulp voor bellen en berichten. Klik op de rode vakken."
-                else "Stel de launcher in als standaard for Home, Telefoon en SMS om de stabiliteit te garanderen.",
+            text = stringResource(if (isSenior) R.string.setup_default_apps_desc_senior else R.string.setup_default_apps_desc),
             fontSize = if (isSenior) 22.sp else 18.sp, 
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -100,8 +100,8 @@ fun DefaultAppsSetupScreen(onNext: () -> Unit, isSenior: Boolean = false) {
         Spacer(Modifier.height(32.dp))
 
         DefaultAppRow(
-            title = if (isSenior) "1. Basis scherm" else "Startscherm (Home)",
-            description = if (isSenior) "Zodat u altijd de grote knoppen ziet." else "Maak dit de standaard launcher.",
+            title = stringResource(if (isSenior) R.string.setup_role_home_title_senior else R.string.setup_role_home_title),
+            description = stringResource(if (isSenior) R.string.setup_role_home_desc_senior else R.string.setup_role_home_desc),
             isGranted = isDefaultHome,
             icon = Icons.Default.Home,
             isSenior = isSenior,
@@ -117,8 +117,8 @@ fun DefaultAppsSetupScreen(onNext: () -> Unit, isSenior: Boolean = false) {
         Spacer(Modifier.height(16.dp))
 
         DefaultAppRow(
-            title = if (isSenior) "2. Telefoon knop" else "Telefoon (Bellen)",
-            description = if (isSenior) "Om makkelijk uw familie te kunnen bellen." else "Nodig voor de versimpelde bel-interface.",
+            title = stringResource(if (isSenior) R.string.setup_role_dialer_title_senior else R.string.setup_role_dialer_title),
+            description = stringResource(if (isSenior) R.string.setup_role_dialer_desc_senior else R.string.setup_role_dialer_desc),
             isGranted = isDefaultDialer,
             icon = Icons.Default.Phone,
             isSenior = isSenior,
@@ -139,8 +139,8 @@ fun DefaultAppsSetupScreen(onNext: () -> Unit, isSenior: Boolean = false) {
         Spacer(Modifier.height(16.dp))
 
         DefaultAppRow(
-            title = if (isSenior) "3. Berichten knop" else "Berichten (SMS)",
-            description = if (isSenior) "Zodat u veilig berichten kunt ontvangen." else "Nodig voor SOS en batterijmeldingen.",
+            title = stringResource(if (isSenior) R.string.setup_role_sms_title_senior else R.string.setup_role_sms_title),
+            description = stringResource(if (isSenior) R.string.setup_role_sms_desc_senior else R.string.setup_role_sms_desc),
             isGranted = isDefaultSms,
             icon = Icons.Default.Sms,
             isSenior = isSenior,
@@ -171,8 +171,10 @@ fun DefaultAppsSetupScreen(onNext: () -> Unit, isSenior: Boolean = false) {
             )
         ) {
             Text(
-                text = if (allDone) (if (isSenior) "HET IS GELUKT, GA VERDER" else "VOLGENDE") 
-                       else (if (isSenior) "STEL DE 3 KNOPPEN IN" else "STEL ALLES IN"), 
+                text = stringResource(
+                    if (allDone) (if (isSenior) R.string.setup_default_apps_done_senior else R.string.common_next)
+                    else (if (isSenior) R.string.setup_default_apps_todo_senior else R.string.setup_default_apps_todo)
+                ), 
                 fontSize = if (isSenior) 24.sp else 22.sp, 
                 fontWeight = FontWeight.Black,
                 textAlign = TextAlign.Center
@@ -206,7 +208,7 @@ fun SosSetupScreen(onNext: () -> Unit, settingsVm: SettingsViewModel) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Hoofdcontacten instellen",
+            text = stringResource(R.string.setup_sos_title),
             fontSize = 32.sp,
             fontWeight = FontWeight.ExtraBold,
             textAlign = TextAlign.Center
@@ -215,7 +217,7 @@ fun SosSetupScreen(onNext: () -> Unit, settingsVm: SettingsViewModel) {
         Spacer(Modifier.height(16.dp))
         
         Text(
-            text = "Kies tot maximaal 4 contactpersonen. Deze nummers worden direct als favoriet en SOS-contact ingesteld.",
+            text = stringResource(R.string.setup_sos_desc),
             fontSize = 18.sp,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -228,7 +230,7 @@ fun SosSetupScreen(onNext: () -> Unit, settingsVm: SettingsViewModel) {
                 OutlinedTextField(
                     value = manualName,
                     onValueChange = { manualName = it },
-                    label = { Text("Naam") },
+                    label = { Text(stringResource(R.string.contacts_field_name)) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -237,7 +239,7 @@ fun SosSetupScreen(onNext: () -> Unit, settingsVm: SettingsViewModel) {
                 OutlinedTextField(
                     value = manualPhone,
                     onValueChange = { manualPhone = it },
-                    label = { Text("Nummer") },
+                    label = { Text(stringResource(R.string.setup_sos_field_number)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
@@ -252,7 +254,7 @@ fun SosSetupScreen(onNext: () -> Unit, settingsVm: SettingsViewModel) {
                         manualPhone = ""
                     }
                 },
-                modifier = Modifier.height(110.dp),
+                modifier = Modifier.heightIn(min = 110.dp),
                 shape = RoundedCornerShape(12.dp),
                 enabled = manualName.isNotBlank() && manualPhone.isNotBlank() && selectedContacts.size < 4
             ) {
@@ -271,7 +273,7 @@ fun SosSetupScreen(onNext: () -> Unit, settingsVm: SettingsViewModel) {
                 if (selectedContacts.isEmpty()) {
                     item {
                         Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("Nog geen contacten gekozen", color = Color.Gray)
+                            Text(stringResource(R.string.setup_sos_none_chosen), color = Color.Gray)
                         }
                     }
                 } else {
@@ -302,13 +304,13 @@ fun SosSetupScreen(onNext: () -> Unit, settingsVm: SettingsViewModel) {
                 onClick = { showContactPicker = true },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(70.dp),
+                    .heightIn(min = 70.dp),
                 shape = RoundedCornerShape(20.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
             ) {
                 Icon(Icons.Default.ContactPhone, null, modifier = Modifier.size(32.dp))
                 Spacer(Modifier.width(16.dp))
-                Text("KIES UIT CONTACTEN", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.setup_sos_pick_from_contacts), fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
         }
         
@@ -334,10 +336,10 @@ fun SosSetupScreen(onNext: () -> Unit, settingsVm: SettingsViewModel) {
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(70.dp),
+                .heightIn(min = 70.dp),
             shape = RoundedCornerShape(20.dp)
         ) {
-            Text("VOLGENDE", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.common_next), fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
     }
 
@@ -366,7 +368,7 @@ fun FallDetectionSetupScreen(onNext: () -> Unit, settingsVm: SettingsViewModel) 
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Valdetectie",
+            text = stringResource(R.string.setup_fall_title),
             fontSize = 32.sp,
             fontWeight = FontWeight.ExtraBold,
             textAlign = TextAlign.Center
@@ -380,7 +382,7 @@ fun FallDetectionSetupScreen(onNext: () -> Unit, settingsVm: SettingsViewModel) 
             border = BorderStroke(1.dp, Color(0xFFF97316))
         ) {
             Text(
-                "BETA FASE: Deze functie is nog in ontwikkeling en dient als extra hulpmiddel, niet als vervanging voor professionele hulp.",
+                stringResource(R.string.setup_fall_beta),
                 modifier = Modifier.padding(12.dp),
                 fontSize = 14.sp,
                 color = Color(0xFF9A3412),
@@ -392,7 +394,7 @@ fun FallDetectionSetupScreen(onNext: () -> Unit, settingsVm: SettingsViewModel) 
         Spacer(Modifier.height(24.dp))
         
         Text(
-            text = "De telefoon kan met zijn sensoren een harde val herkennen. Als dat gebeurt, slaat de telefoon alarm en worden de SOS-contacten gewaarschuwd.",
+            text = stringResource(R.string.setup_fall_desc),
             fontSize = 18.sp,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -410,8 +412,8 @@ fun FallDetectionSetupScreen(onNext: () -> Unit, settingsVm: SettingsViewModel) 
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Valdetectie inschakelen", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("Gebruikt bewegingssensoren.", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.setup_fall_enable), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.setup_fall_sensors), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(
                     checked = settings.fallDetectionEnabled,
@@ -424,10 +426,10 @@ fun FallDetectionSetupScreen(onNext: () -> Unit, settingsVm: SettingsViewModel) 
         
         Button(
             onClick = onNext,
-            modifier = Modifier.fillMaxWidth().height(70.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 70.dp),
             shape = RoundedCornerShape(20.dp)
         ) {
-            Text("VOLGENDE", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.common_next), fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -445,7 +447,7 @@ fun SecuritySetupScreen(onNext: () -> Unit, settingsVm: SettingsViewModel) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Beveiliging instellen",
+            text = stringResource(R.string.setup_security_title),
             fontSize = 32.sp,
             lineHeight = 38.sp,
             fontWeight = FontWeight.ExtraBold,
@@ -460,8 +462,8 @@ fun SecuritySetupScreen(onNext: () -> Unit, settingsVm: SettingsViewModel) {
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
         ) {
             Column(Modifier.padding(20.dp)) {
-                Text("4-cijferige PIN", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("Dit vergrendelt de instellingen for de senior.", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.setup_security_pin_title), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.setup_security_pin_desc), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 
                 Spacer(Modifier.height(16.dp))
                 
@@ -469,7 +471,7 @@ fun SecuritySetupScreen(onNext: () -> Unit, settingsVm: SettingsViewModel) {
                     value = pin,
                     onValueChange = { if (it.length <= 4 && it.all { char -> char.isDigit() }) pin = it },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Bijv. 1234") },
+                    placeholder = { Text(stringResource(R.string.setup_security_pin_hint)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     visualTransformation = PasswordVisualTransformation(),
                     shape = RoundedCornerShape(12.dp)
@@ -489,8 +491,8 @@ fun SecuritySetupScreen(onNext: () -> Unit, settingsVm: SettingsViewModel) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Hulp op afstand", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("Maakt meekijken via RustDesk mogelijk.", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.remote_support_title), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.setup_security_remote_desc), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(
                     checked = remoteSupportEnabled,
@@ -511,10 +513,10 @@ fun SecuritySetupScreen(onNext: () -> Unit, settingsVm: SettingsViewModel) {
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(70.dp),
+                .heightIn(min = 70.dp),
             shape = RoundedCornerShape(20.dp)
         ) {
-            Text("BEVEILIGING OPSLAAN", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.setup_security_save), fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -532,7 +534,7 @@ fun HandoverScreen(onNext: () -> Unit) {
         Text("✨", fontSize = 80.sp)
         
         Text(
-            text = "De techniek is klaar!",
+            text = stringResource(R.string.setup_handover_title),
             fontSize = 32.sp,
             fontWeight = FontWeight.ExtraBold,
             textAlign = TextAlign.Center
@@ -541,7 +543,7 @@ fun HandoverScreen(onNext: () -> Unit) {
         Spacer(Modifier.height(24.dp))
         
         Text(
-            text = "Geef de telefoon nu aan de gebruiker, zodat zij zelf kunnen kiezen hoe groot de letters en knoppen moeten zijn.",
+            text = stringResource(R.string.setup_handover_desc),
             fontSize = 20.sp,
             textAlign = TextAlign.Center,
             lineHeight = 28.sp,
@@ -554,11 +556,11 @@ fun HandoverScreen(onNext: () -> Unit) {
             onClick = onNext,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(80.dp),
+                .heightIn(min = 80.dp),
             shape = RoundedCornerShape(20.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
         ) {
-            Text("START VISUELE INSTELLINGEN", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.setup_handover_start), fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
     }
 }

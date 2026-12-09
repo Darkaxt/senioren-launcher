@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.seniorenlauncher.LauncherApp
+import com.seniorenlauncher.R
 import com.seniorenlauncher.data.model.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
@@ -67,7 +68,7 @@ class WeatherViewModel : ViewModel() {
                     }
                     
                     if (location != null) {
-                        val newLoc = WeatherLocation(cityName = "Mijn Locatie", latitude = location.latitude, longitude = location.longitude, isCurrentLocation = true)
+                        val newLoc = WeatherLocation(cityName = LauncherApp.instance.getString(R.string.weather_my_location), latitude = location.latitude, longitude = location.longitude, isCurrentLocation = true)
                         _selectedLocation.value = newLoc
                         fetchWeather(location.latitude, location.longitude)
                     } else {
@@ -138,25 +139,25 @@ class WeatherViewModel : ViewModel() {
     private fun getGardenAdvice(temp: Double, forecast: List<ForecastDay>): String {
         val willRain = forecast.take(2).any { it.precipitation > 2.0 }
         return when {
-            willRain -> "🌱 U hoeft de planten buiten geen water te geven, er komt regen aan!"
-            temp > 20 -> "🪴 Het is droog. Vergeet uw plantjes niet wat water te geven."
+            willRain -> LauncherApp.instance.getString(R.string.weather_garden_rain)
+            temp > 20 -> LauncherApp.instance.getString(R.string.weather_garden_dry)
             else -> ""
         }
     }
 
     private fun getWindowAdvice(temp: Double) = when {
-        temp > 25 -> "🪟 Tip: Het wordt heet! Houd overdag de ramen en gordijnen gesloten."
-        temp in 15.0..22.0 -> "🪟 Lekker weer om even een kwartiertje het raam open te zetten voor frisse lucht."
+        temp > 25 -> LauncherApp.instance.getString(R.string.weather_window_hot)
+        temp in 15.0..22.0 -> LauncherApp.instance.getString(R.string.weather_window_fresh)
         else -> ""
     }
 
     private fun getActivityAdvice(temp: Double, code: Int, wind: Double) = when {
-        temp in 15.0..22.0 && code < 51 && wind < 30 -> "🚶 Vandaag is perfect voor een wandeling!"
-        temp > 18 && code <= 1 && wind < 20 -> "☀️ Heerlijk weer om even op het balkon te zitten."
+        temp in 15.0..22.0 && code < 51 && wind < 30 -> LauncherApp.instance.getString(R.string.weather_activity_walk)
+        temp > 18 && code <= 1 && wind < 20 -> LauncherApp.instance.getString(R.string.weather_activity_balcony)
         else -> ""
     }
 
-    private fun getUvAdvice(uvIndex: Double) = if (uvIndex > 5) "☀️ Let op: De zon is vandaag erg sterk. Smeer u goed in!" else ""
+    private fun getUvAdvice(uvIndex: Double) = if (uvIndex > 5) LauncherApp.instance.getString(R.string.weather_uv_strong) else ""
 
     private fun parseForecast(dailyJson: JSONObject): List<ForecastDay> {
         val list = mutableListOf<ForecastDay>()
@@ -176,10 +177,10 @@ class WeatherViewModel : ViewModel() {
         val temps = hourly.getJSONArray("temperature_2m")
         val codes = hourly.getJSONArray("weather_code")
         return listOf(
-            calculateDayPart("OCHTEND", 6, 12, temps, codes),
-            calculateDayPart("MIDDAG", 12, 18, temps, codes),
-            calculateDayPart("AVOND", 18, 23, temps, codes),
-            calculateDayPart("NACHT", 23, 30, temps, codes)
+            calculateDayPart(LauncherApp.instance.getString(R.string.weather_daypart_morning), 6, 12, temps, codes),
+            calculateDayPart(LauncherApp.instance.getString(R.string.weather_daypart_afternoon), 12, 18, temps, codes),
+            calculateDayPart(LauncherApp.instance.getString(R.string.weather_daypart_evening), 18, 23, temps, codes),
+            calculateDayPart(LauncherApp.instance.getString(R.string.weather_daypart_night), 23, 30, temps, codes)
         )
     }
 
@@ -213,13 +214,13 @@ class WeatherViewModel : ViewModel() {
 
     fun deleteLocation(loc: WeatherLocation) { viewModelScope.launch { dao.delete(loc); if (_selectedLocation.value?.id == loc.id) selectCurrentLocation() } }
 
-    private fun getWeatherDescription(code: Int) = when (code) {
-        0 -> "Zonnig"; 1, 2, 3 -> "Licht bewolkt"; 45, 48 -> "Mistig"; 51, 53, 55 -> "Miezeregen"; 61, 63, 65 -> "Regen"; 71, 73, 75 -> "Sneeuw"; 80, 81, 82 -> "Buien"; 95, 96, 99 -> "Onweer"; else -> "Wisselvallig"
-    }
+    private fun getWeatherDescription(code: Int) = LauncherApp.instance.getString(when (code) {
+        0 -> R.string.weather_cond_sunny; 1, 2, 3 -> R.string.weather_cond_partly_cloudy; 45, 48 -> R.string.weather_cond_fog; 51, 53, 55 -> R.string.weather_cond_drizzle; 61, 63, 65 -> R.string.weather_cond_rain; 71, 73, 75 -> R.string.weather_cond_snow; 80, 81, 82 -> R.string.weather_cond_showers; 95, 96, 99 -> R.string.weather_cond_storm; else -> R.string.weather_cond_changeable
+    })
 
-    private fun generateSafetyMessage(status: SafetyStatus, temp: Double) = when (status) {
-        SafetyStatus.RED -> if (temp > 30) "🔴 Blijf binnen! Het is extreem warm." else "🔴 Blijf binnen! Gevaarlijk glad of storm."
-        SafetyStatus.ORANGE -> "🟠 Let op: Kans op regen of harde wind."
-        SafetyStatus.GREEN -> "🟢 Heerlijk weer om naar buiten te gaan!"
-    }
+    private fun generateSafetyMessage(status: SafetyStatus, temp: Double) = LauncherApp.instance.getString(when (status) {
+        SafetyStatus.RED -> if (temp > 30) R.string.weather_safety_red_hot else R.string.weather_safety_red_danger
+        SafetyStatus.ORANGE -> R.string.weather_safety_orange
+        SafetyStatus.GREEN -> R.string.weather_safety_green
+    })
 }

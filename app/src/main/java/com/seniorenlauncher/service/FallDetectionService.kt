@@ -13,6 +13,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.seniorenlauncher.LauncherApp
+import com.seniorenlauncher.R
 import kotlinx.coroutines.*
 import kotlin.math.sqrt
 
@@ -34,7 +35,7 @@ class FallDetectionService : Service(), SensorEventListener {
         }
 
         val notification = NotificationCompat.Builder(this, LauncherApp.CH_GENERAL)
-            .setContentTitle("Valdetectie actief")
+            .setContentTitle(getString(R.string.service_fall_detection_active))
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setOngoing(true)
             .build()

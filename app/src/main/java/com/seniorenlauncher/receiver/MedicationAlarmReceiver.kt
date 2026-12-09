@@ -12,6 +12,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.seniorenlauncher.LauncherApp
 import com.seniorenlauncher.MainActivity
+import com.seniorenlauncher.R
 import com.seniorenlauncher.data.model.Medication
 import com.seniorenlauncher.data.model.MedicationLog
 import com.seniorenlauncher.util.MedicationAlarmScheduler
@@ -27,7 +28,7 @@ class MedicationAlarmReceiver : BroadcastReceiver() {
         val medicationId = intent.getLongExtra("medication_id", -1L)
         val isSnooze = intent.getBooleanExtra("is_snooze", false)
         val isEscalation = intent.getBooleanExtra("is_escalation", false)
-        val label = intent.getStringExtra("label") ?: "Medicijn"
+        val label = intent.getStringExtra("label") ?: ctx.getString(R.string.med_default_label)
 
         if (medicationId == -1L) return
 
@@ -98,7 +99,7 @@ class MedicationAlarmReceiver : BroadcastReceiver() {
             val sosContacts = contactDao.getSosContactsSync()
             
             if (sosContacts.isNotEmpty()) {
-                val message = "LET OP: Uw familielid heeft het medicijn '${med.name}' (${med.dose}) van een uur geleden nog niet afgevinkt in de Senioren Launcher."
+                val message = ctx.getString(R.string.med_escalation_sms, med.name, med.dose)
                 val smsManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     ctx.getSystemService(SmsManager::class.java)
                 } else {
@@ -130,7 +131,7 @@ class MedicationAlarmReceiver : BroadcastReceiver() {
         val tapIntent = Intent(ctx, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra("NAVIGATE_TO", "alarm_trigger")
-            putExtra("ALARM_LABEL", "Medicijn: ${med.name}")
+            putExtra("ALARM_LABEL", "${ctx.getString(R.string.medication_alarm_prefix)} ${med.name}")
             putExtra("ALARM_ID", med.id)
             putExtra("MED_PHOTO", med.photoUri)
             action = "com.seniorenlauncher.MED_ALARM_${med.id}"
@@ -142,8 +143,8 @@ class MedicationAlarmReceiver : BroadcastReceiver() {
         )
 
         val notification = NotificationCompat.Builder(ctx, LauncherApp.CH_MEDS)
-            .setContentTitle("💊 TIJD VOOR MEDICIJNEN")
-            .setContentText("Neem nu in: ${med.name} (${med.dose})")
+            .setContentTitle(ctx.getString(R.string.med_notif_title))
+            .setContentText(ctx.getString(R.string.med_notif_text, med.name, med.dose))
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)

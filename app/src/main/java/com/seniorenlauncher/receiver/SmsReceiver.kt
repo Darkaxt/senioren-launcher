@@ -35,6 +35,7 @@ import com.google.android.gms.tasks.Tasks
 import com.seniorenlauncher.BuildConfig
 import com.seniorenlauncher.LauncherApp
 import com.seniorenlauncher.MainActivity
+import com.seniorenlauncher.R
 import com.seniorenlauncher.data.model.AlarmEntry
 import com.seniorenlauncher.data.model.AppTheme
 import com.seniorenlauncher.data.model.BlockedNumber
@@ -62,7 +63,7 @@ class SmsReceiver : BroadcastReceiver() {
 
         val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
         val fullBody = messages.joinToString("") { it.displayMessageBody ?: "" }
-        val address = messages.firstOrNull()?.displayOriginatingAddress ?: "Onbekend"
+        val address = messages.firstOrNull()?.displayOriginatingAddress ?: context.getString(R.string.sms_unknown_sender)
         val timestamp = messages.firstOrNull()?.timestampMillis ?: System.currentTimeMillis()
 
         val cleanBody = fullBody.trim()
@@ -113,7 +114,7 @@ class SmsReceiver : BroadcastReceiver() {
                 cmdUpper.startsWith("#WAAR") -> results.add(processLocation(context))
                 cmdUpper.startsWith("#SPEAKER") -> {
                     SeniorInCallService.setForceSpeaker(true)
-                    results.add("✅ Luidspreker aan voor volgend gesprek")
+                    results.add(context.getString(R.string.sms_reply_speaker_on))
                 }
                 cmdUpper.startsWith("#WIFI") -> results.add(processWifi(context, cmdUpper))
                 cmdUpper.startsWith("#BT") || cmdUpper.startsWith("#BLUETOOTH") -> results.add(processBluetooth(context, cmdUpper))
@@ -121,7 +122,6 @@ class SmsReceiver : BroadcastReceiver() {
                 cmdUpper.startsWith("#BEL_TERUG") -> results.add(processCallMeBack(context, sender))
                 cmdUpper.startsWith("#UPDATE_CHECK") -> results.add(processUpdateCheck(context))
                 cmdUpper.startsWith("#PRIVACY") -> results.add(processPrivacyStatus(context))
-                cmdUpper.startsWith("#LETTER") -> results.add(processFontSize(cmd))
                 cmdUpper.startsWith("#THEMA") -> results.add(processTheme(cmd))
                 cmdUpper.startsWith("#APP_LIJST") -> results.add(processAppList(context))
                 cmdUpper.startsWith("#VERWIJDER_CONTACT") -> results.add(processDeleteContact(cmd))
@@ -158,7 +158,7 @@ class SmsReceiver : BroadcastReceiver() {
                 cmdUpper.startsWith("#KNIPPER") -> results.add(processFlashlightBlink(context))
                 cmdUpper.startsWith("#HULP") || cmdUpper.startsWith("#HELP") -> {
                     sendHelpMessages(context, sender)
-                    results.add("✅ Help verstuurd")
+                    results.add(context.getString(R.string.sms_reply_help_sent))
                 }
             }
         }
@@ -181,39 +181,39 @@ class SmsReceiver : BroadcastReceiver() {
     }
 
     private fun processWifi(context: Context, command: String): String {
-        val turnOn = smsSwitchValue(command) ?: return "❌ Gebruik: #WIFI AAN/UIT"
+        val turnOn = smsSwitchValue(command) ?: return context.getString(R.string.sms_reply_wifi_usage)
         return try {
             val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
             @Suppress("DEPRECATION")
             val accepted = wifiManager.setWifiEnabled(turnOn)
-            if (!accepted) "❌ Android heeft de WiFi-wijziging geweigerd"
-            else if (turnOn) "✅ WiFi AAN" else "✅ WiFi UIT"
-        } catch (e: Exception) { "❌ WiFi fout" }
+            if (!accepted) context.getString(R.string.sms_reply_wifi_denied)
+            else if (turnOn) context.getString(R.string.sms_reply_wifi_on) else context.getString(R.string.sms_reply_wifi_off)
+        } catch (e: Exception) { context.getString(R.string.sms_reply_wifi_error) }
     }
 
     private fun processBluetooth(context: Context, command: String): String {
-        val turnOn = smsSwitchValue(command) ?: return "❌ Gebruik: #BT AAN/UIT"
+        val turnOn = smsSwitchValue(command) ?: return context.getString(R.string.sms_reply_bt_usage)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-            return "❌ Geen Bluetooth permissie"
+            return context.getString(R.string.sms_reply_bt_no_perm)
         }
         return try {
             val btManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
-            val adapter = btManager.adapter ?: return "❌ Geen Bluetooth-adapter"
+            val adapter = btManager.adapter ?: return context.getString(R.string.sms_reply_bt_no_adapter)
             @Suppress("DEPRECATION")
             val accepted = if (turnOn) adapter.enable() else adapter.disable()
-            if (!accepted) "❌ Android heeft de Bluetooth-wijziging geweigerd"
-            else if (turnOn) "✅ BT AAN" else "✅ BT UIT"
-        } catch (e: Exception) { "❌ BT fout" }
+            if (!accepted) context.getString(R.string.sms_reply_bt_denied)
+            else if (turnOn) context.getString(R.string.sms_reply_bt_on) else context.getString(R.string.sms_reply_bt_off)
+        } catch (e: Exception) { context.getString(R.string.sms_reply_bt_error) }
     }
 
     private fun processSilentMode(context: Context, command: String): String {
-        val turnOn = smsSwitchValue(command) ?: return "❌ Gebruik: #STIL AAN/UIT"
+        val turnOn = smsSwitchValue(command) ?: return context.getString(R.string.sms_reply_silent_usage)
         val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         return try {
             am.ringerMode = if (turnOn) AudioManager.RINGER_MODE_SILENT else AudioManager.RINGER_MODE_NORMAL
-            if (turnOn) "✅ Stil-modus AAN" else "✅ Stil-modus UIT"
+            if (turnOn) context.getString(R.string.sms_reply_silent_on) else context.getString(R.string.sms_reply_silent_off)
         } catch (e: SecurityException) {
-            "❌ Android heeft de wijziging van stil-modus geweigerd"
+            context.getString(R.string.sms_reply_silent_denied)
         }
     }
 
@@ -223,12 +223,12 @@ class SmsReceiver : BroadcastReceiver() {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)
-            "✅ Telefoon belt u nu terug..."
-        } catch (e: Exception) { "❌ Bel-fout: Geen rechten" }
+            context.getString(R.string.sms_reply_callback_ok)
+        } catch (e: Exception) { context.getString(R.string.sms_reply_callback_error) }
     }
 
     private fun processUpdateCheck(context: Context): String {
-        if (BuildConfig.DEBUG) return "❌ Updates zijn uitgeschakeld in de testversie"
+        if (BuildConfig.DEBUG) return context.getString(R.string.sms_reply_update_debug_disabled)
         CoroutineScope(Dispatchers.Main).launch {
             val manager = com.seniorenlauncher.util.UpdateManager(context)
             val update = manager.checkForUpdates()
@@ -236,23 +236,16 @@ class SmsReceiver : BroadcastReceiver() {
                 manager.downloadAndInstall(update)
             }
         }
-        return "✅ Update-check gestart"
+        return context.getString(R.string.sms_reply_update_started)
     }
 
     private fun processPrivacyStatus(context: Context): String {
         val gps = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         val sms = ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
         val call = ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
-        return "Privacy Status:\n📍 GPS: ${if(gps) "OK" else "NEE"}\n📩 SMS: ${if(sms) "OK" else "NEE"}\n📞 BEL: ${if(call) "OK" else "NEE"}"
-    }
-
-    private suspend fun processFontSize(body: String): String {
-        val size = body.filter { it.isDigit() }.toIntOrNull() ?: 3
-        val fontSize = when(size) {
-            1 -> 16; 2 -> 20; 3 -> 24; 4 -> 30; 5 -> 36; else -> 24
-        }
-        LauncherApp.instance.settingsRepository.setFontSize(fontSize)
-        return "✅ Lettergrootte niveau $size"
+        val ok = context.getString(R.string.sms_reply_perm_ok)
+        val no = context.getString(R.string.sms_reply_perm_no)
+        return context.getString(R.string.sms_reply_privacy_status, if (gps) ok else no, if (sms) ok else no, if (call) ok else no)
     }
 
     private suspend fun processTheme(body: String): String {
@@ -263,24 +256,24 @@ class SmsReceiver : BroadcastReceiver() {
             else -> AppTheme.CLASSIC
         }
         LauncherApp.instance.settingsRepository.setTheme(theme)
-        return "✅ Thema gewijzigd"
+        return LauncherApp.instance.getString(R.string.sms_reply_theme_changed)
     }
 
     private suspend fun processScamProtection(command: String): String {
-        val turnOn = smsSwitchValue(command) ?: return "❌ Gebruik: #VEILIG AAN/UIT"
+        val turnOn = smsSwitchValue(command) ?: return LauncherApp.instance.getString(R.string.sms_reply_scam_usage)
         LauncherApp.instance.settingsRepository.updateSettings { it.copy(scamProtectionEnabled = turnOn) }
-        return if (turnOn) "✅ Anti-Scam AAN" else "✅ Anti-Scam UIT"
+        return if (turnOn) LauncherApp.instance.getString(R.string.sms_reply_scam_on) else LauncherApp.instance.getString(R.string.sms_reply_scam_off)
     }
 
     private suspend fun processBlockNumber(body: String): String {
         val number = body.substringAfter("#BLOKKEER").trim().replace(" ", "")
-        if (number.isEmpty()) return "❌ Gebruik: #BLOKKEER 06..."
+        if (number.isEmpty()) return LauncherApp.instance.getString(R.string.sms_reply_block_usage)
         LauncherApp.instance.database.blockedDao().insert(BlockedNumber(phoneNumber = number))
-        return "✅ Nummer $number geblokkeerd"
+        return LauncherApp.instance.getString(R.string.sms_reply_block_ok, number)
     }
 
     private fun processScreenTimeout(context: Context, body: String): String {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.System.canWrite(context)) return "❌ Geen systeem-schrijf permissie"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.System.canWrite(context)) return context.getString(R.string.sms_reply_no_write_settings)
         val time = when {
             body.contains("1") -> 30000
             body.contains("2") -> 60000
@@ -290,13 +283,13 @@ class SmsReceiver : BroadcastReceiver() {
         }
         return try {
             Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_OFF_TIMEOUT, time)
-            "✅ Schermtijd ingesteld"
-        } catch (e: Exception) { "❌ Schermtijd fout" }
+            context.getString(R.string.sms_reply_screen_timeout_ok)
+        } catch (e: Exception) { context.getString(R.string.sms_reply_screen_timeout_error) }
     }
 
     private fun processNetworkInfo(context: Context): String {
         val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
-        val provider = tm.networkOperatorName ?: "Onbekend"
+        val provider = tm.networkOperatorName ?: context.getString(R.string.sms_unknown_sender)
         val networkType = try {
             @Suppress("DEPRECATION")
             tm.networkType
@@ -307,39 +300,39 @@ class SmsReceiver : BroadcastReceiver() {
             TelephonyManager.NETWORK_TYPE_NR -> "5G"
             TelephonyManager.NETWORK_TYPE_LTE -> "4G"
             TelephonyManager.NETWORK_TYPE_HSPA -> "3G"
-            else -> "2G/Onbekend"
+            else -> context.getString(R.string.sms_reply_network_unknown_type)
         }
-        return "Netwerk: $provider ($type)"
+        return context.getString(R.string.sms_reply_network_info, provider, type)
     }
 
     private fun processRadioStop(context: Context): String {
         context.stopService(Intent(context, RadioService::class.java))
-        return "✅ Radio gestopt"
+        return context.getString(R.string.sms_reply_radio_stopped)
     }
 
     private fun processLastCall(context: Context): String {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) return "❌ Geen call-log permissie"
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) return context.getString(R.string.sms_reply_call_log_no_perm)
         val cursor = context.contentResolver.query(CallLog.Calls.CONTENT_URI, null, null, null, CallLog.Calls.DATE + " DESC")
         cursor?.use {
             if (it.moveToFirst()) {
                 val number = it.getString(it.getColumnIndexOrThrow(CallLog.Calls.NUMBER))
-                val name = it.getString(it.getColumnIndexOrThrow(CallLog.Calls.CACHED_NAME)) ?: "Onbekend"
+                val name = it.getString(it.getColumnIndexOrThrow(CallLog.Calls.CACHED_NAME)) ?: context.getString(R.string.sms_unknown_sender)
                 val type = it.getInt(it.getColumnIndexOrThrow(CallLog.Calls.TYPE))
                 val typeStr = when(type) {
-                    CallLog.Calls.INCOMING_TYPE -> "Inkomend"
-                    CallLog.Calls.OUTGOING_TYPE -> "Uitgaand"
-                    CallLog.Calls.MISSED_TYPE -> "Gemist"
-                    else -> "Onbekend"
+                    CallLog.Calls.INCOMING_TYPE -> context.getString(R.string.sms_reply_call_incoming)
+                    CallLog.Calls.OUTGOING_TYPE -> context.getString(R.string.sms_reply_call_outgoing)
+                    CallLog.Calls.MISSED_TYPE -> context.getString(R.string.sms_reply_call_missed)
+                    else -> context.getString(R.string.sms_unknown_sender)
                 }
-                return "Laatste oproep: $name ($number), Type: $typeStr"
+                return context.getString(R.string.sms_reply_last_call, name, number, typeStr)
             }
         }
-        return "❌ Geen oproepen gevonden"
+        return context.getString(R.string.sms_reply_no_calls)
     }
 
     private fun processForceSos(context: Context): String {
         context.startService(Intent(context, SOSService::class.java))
-        return "✅ SOS Procedure GEFORCEERD"
+        return context.getString(R.string.sms_reply_sos_forced)
     }
 
     private fun processRestart(context: Context): String {
@@ -351,11 +344,11 @@ class SmsReceiver : BroadcastReceiver() {
         Handler(Looper.getMainLooper()).postDelayed({
             android.os.Process.killProcess(android.os.Process.myPid())
         }, 1000)
-        return "✅ Launcher herstart wordt uitgevoerd..."
+        return context.getString(R.string.sms_reply_restart_ok)
     }
 
     private fun processAgendaToday(context: Context): String {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) return "❌ Geen agenda permissie"
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) return context.getString(R.string.sms_reply_calendar_no_perm)
         val startOfDay = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0) }.timeInMillis
         val endOfDay = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59) }.timeInMillis
         val selection = "${CalendarContract.Events.DTSTART} >= ? AND ${CalendarContract.Events.DTSTART} <= ?"
@@ -369,13 +362,13 @@ class SmsReceiver : BroadcastReceiver() {
                 events.add("$date: $title")
             }
         }
-        return if (events.isEmpty()) "Geen afspraken vandaag" else "Agenda:\n" + events.joinToString("\n").take(140)
+        return if (events.isEmpty()) context.getString(R.string.sms_reply_agenda_empty) else context.getString(R.string.sms_reply_agenda_header, events.joinToString("\n").take(140))
     }
 
     private suspend fun processAlarmsList(): String {
         val alarms = LauncherApp.instance.database.alarmDao().getAllSync()
         val list = alarms.filter { it.enabled }.map { "${it.hour}:${String.format("%02d", it.minute)} (${it.label})" }
-        return if (list.isEmpty()) "Geen actieve wekkers" else "Wekkers:\n" + list.joinToString("\n").take(140)
+        return if (list.isEmpty()) LauncherApp.instance.getString(R.string.sms_reply_alarms_empty) else LauncherApp.instance.getString(R.string.sms_reply_alarms_header, list.joinToString("\n").take(140))
     }
 
     private fun processMediaVolume(context: Context, body: String): String {
@@ -384,8 +377,8 @@ class SmsReceiver : BroadcastReceiver() {
             val input = body.split(" ").getOrNull(1)?.toInt()?.coerceIn(0, 10) ?: 10
             val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
             am.setStreamVolume(AudioManager.STREAM_MUSIC, (input * max / 10), 0)
-            return "✅ Media volume niveau $input"
-        } catch (e: Exception) { return "❌ Media volume fout" }
+            return context.getString(R.string.sms_reply_media_vol_ok, input)
+        } catch (e: Exception) { return context.getString(R.string.sms_reply_media_vol_error) }
     }
 
     private fun processFlashlightAuto(context: Context, body: String): String {
@@ -394,7 +387,7 @@ class SmsReceiver : BroadcastReceiver() {
         Handler(Looper.getMainLooper()).postDelayed({
             processFlashlight(context, "#LAMP UIT")
         }, min * 60 * 1000L)
-        return "✅ Zaklamp AAN voor $min min"
+        return context.getString(R.string.sms_reply_flashlight_auto_ok, min)
     }
 
     private fun processAppList(context: Context): String {
@@ -403,7 +396,7 @@ class SmsReceiver : BroadcastReceiver() {
             .filter { pm.getLaunchIntentForPackage(it.packageName) != null }
             .map { pm.getApplicationLabel(it).toString() }
             .distinct().take(15)
-        return "Apps: " + apps.joinToString(", ")
+        return context.getString(R.string.sms_reply_apps_header, apps.joinToString(", "))
     }
 
     private suspend fun processDeleteContact(body: String): String {
@@ -413,15 +406,15 @@ class SmsReceiver : BroadcastReceiver() {
         val contact = all.find { it.name.contains(name, ignoreCase = true) }
         return if (contact != null) {
             dao.delete(contact)
-            "✅ Contact '$name' verwijderd"
-        } else "❌ Contact niet gevonden"
+            LauncherApp.instance.getString(R.string.sms_reply_contact_deleted, name)
+        } else LauncherApp.instance.getString(R.string.sms_reply_contact_not_found)
     }
 
     private fun processClearNotifications(context: Context): String {
         com.seniorenlauncher.service.NotificationListener.dismissAll()
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.cancelAll()
-        return "✅ Alle meldingen gewist"
+        return context.getString(R.string.sms_reply_notifications_cleared)
     }
 
     private fun processInfoPlus(context: Context): String {
@@ -429,7 +422,7 @@ class SmsReceiver : BroadcastReceiver() {
         val batt = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
         val stat = StatFs(context.filesDir.absolutePath)
         val freeMB = (stat.availableBlocksLong * stat.blockSizeLong) / (1024 * 1024)
-        return "Info:\n🔋 $batt%\n💾 $freeMB MB vrij\n📱 Android ${Build.VERSION.RELEASE}"
+        return context.getString(R.string.sms_reply_info_plus, batt, freeMB, Build.VERSION.RELEASE)
     }
 
     private fun processSystemCommand(context: Context, command: String): String {
@@ -441,47 +434,47 @@ class SmsReceiver : BroadcastReceiver() {
         if (command.contains("LAUN_ZOEK")) {
             context.startActivity(Intent(context, MainActivity::class.java).apply { 
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                putExtra("NAVIGATE_TO", "alarm_trigger"); putExtra("ALARM_LABEL", "TELEFOON ZOEKEN") 
+                putExtra("NAVIGATE_TO", "alarm_trigger"); putExtra("ALARM_LABEL", context.getString(R.string.remote_find_phone_label)) 
             })
-            return "✅ Zoeken gestart"
+            return context.getString(R.string.sms_reply_find_started)
         }
-        return "✅ Volume MAX"
+        return context.getString(R.string.sms_reply_volume_max)
     }
 
     private fun processFlashlight(context: Context, command: String): String {
         return try {
             val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-            val cameraId = cameraManager.cameraIdList.firstOrNull() ?: return "❌ Geen zaklamp"
+            val cameraId = cameraManager.cameraIdList.firstOrNull() ?: return context.getString(R.string.sms_reply_no_flashlight)
             val turnOn = (command.contains("AAN") || command.contains("ON")) && !command.contains("UIT") && !command.contains("OFF")
             cameraManager.setTorchMode(cameraId, turnOn)
-            if (turnOn) "✅ Zaklamp AAN" else "✅ Zaklamp UIT"
-        } catch (e: Exception) { "❌ Zaklamp fout" }
+            if (turnOn) context.getString(R.string.sms_reply_flashlight_on) else context.getString(R.string.sms_reply_flashlight_off)
+        } catch (e: Exception) { context.getString(R.string.sms_reply_flashlight_error) }
     }
 
     private fun processFlashlightBlink(context: Context): String {
         val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-        val cameraId = cameraManager.cameraIdList.firstOrNull() ?: return "❌ Geen zaklamp"
+        val cameraId = cameraManager.cameraIdList.firstOrNull() ?: return context.getString(R.string.sms_reply_no_flashlight)
         val handler = Handler(Looper.getMainLooper())
         for (i in 0..19) {
             handler.postDelayed({ try { cameraManager.setTorchMode(cameraId, i % 2 == 0) } catch (e: Exception) {} }, i * 300L)
         }
-        return "✅ Zaklamp knippert"
+        return context.getString(R.string.sms_reply_flashlight_blink)
     }
 
     private fun processOpenApp(context: Context, body: String): String {
         val appName = body.substringAfter("#OPEN").trim()
-        if (appName.isEmpty()) return "❌ #OPEN [Naam]"
+        if (appName.isEmpty()) return context.getString(R.string.sms_reply_open_usage)
         val pm = context.packageManager
         val pkg = pm.getInstalledApplications(0).find { pm.getApplicationLabel(it).toString().contains(appName, ignoreCase = true) }
         return if (pkg != null) {
             val intent = pm.getLaunchIntentForPackage(pkg.packageName)
-            if (intent != null) { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); "✅ '$appName' geopend" }
-            else "❌ Kon app niet starten"
-        } else "❌ App niet gevonden"
+            if (intent != null) { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); context.getString(R.string.sms_reply_open_ok, appName) }
+            else context.getString(R.string.sms_reply_open_failed)
+        } else context.getString(R.string.sms_reply_app_not_found)
     }
 
     private suspend fun processLocation(context: Context): String {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return "❌ Geen permissie"
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return context.getString(R.string.sms_reply_no_perm)
         return withContext(Dispatchers.IO) {
             try {
                 val client = LocationServices.getFusedLocationProviderClient(context)
@@ -494,9 +487,9 @@ class SmsReceiver : BroadcastReceiver() {
                     Tasks.await(client.getCurrentLocation(com.google.android.gms.location.Priority.PRIORITY_HIGH_ACCURACY, null), 15, TimeUnit.SECONDS)
                 }
 
-                if (finalLoc != null) "📍 Locatie: https://www.google.com/maps/search/?api=1&query=${finalLoc.latitude},${finalLoc.longitude}"
-                else "❌ Locatie onbekend (GPS uit?)"
-            } catch (e: Exception) { "❌ Locatie fout: ${e.message}" }
+                if (finalLoc != null) context.getString(R.string.sms_reply_location_ok, "https://www.google.com/maps/search/?api=1&query=${finalLoc.latitude},${finalLoc.longitude}")
+                else context.getString(R.string.sms_reply_location_unknown)
+            } catch (e: Exception) { context.getString(R.string.sms_reply_location_error, e.message ?: "") }
         }
     }
 
@@ -526,16 +519,16 @@ class SmsReceiver : BroadcastReceiver() {
         val settings = LauncherApp.instance.settingsRepository.settingsFlow.first()
         val steps = settings.stepsToday
         val km = String.format("%.1f", steps * 0.00075)
-        return "Stappen vandaag: $steps ($km km)"
+        return LauncherApp.instance.getString(R.string.sms_reply_steps_today, steps, km)
     }
 
     private fun processBrightness(context: Context, body: String): String {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.System.canWrite(context)) return "❌ Geen systeem-schrijf permissie"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.System.canWrite(context)) return context.getString(R.string.sms_reply_no_write_settings)
         try {
             val input = body.split(" ").getOrNull(1)?.toInt()?.coerceIn(1, 10) ?: 10
             Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, (input * 25.5).toInt())
-            return "✅ Helderheid niveau $input"
-        } catch (e: Exception) { return "❌ Helderheid fout" }
+            return context.getString(R.string.sms_reply_brightness_ok, input)
+        } catch (e: Exception) { return context.getString(R.string.sms_reply_brightness_error) }
     }
 
     private fun processVolume(context: Context, body: String): String {
@@ -543,93 +536,93 @@ class SmsReceiver : BroadcastReceiver() {
         try {
             val input = body.split(" ").getOrNull(1)?.toInt()?.coerceIn(0, 10) ?: 10
             am.setStreamVolume(AudioManager.STREAM_RING, (input * am.getStreamMaxVolume(AudioManager.STREAM_RING) / 10), 0)
-            return "✅ Volume niveau $input"
-        } catch (e: Exception) { return "❌ Volume fout" }
+            return context.getString(R.string.sms_reply_volume_ok, input)
+        } catch (e: Exception) { return context.getString(R.string.sms_reply_volume_error) }
     }
 
     private fun processPopupMessage(context: Context, body: String): String {
         val msg = body.substringAfter(" ", "").trim()
-        if (msg.isEmpty()) return "❌ #BERICHT [Tekst]"
+        if (msg.isEmpty()) return context.getString(R.string.sms_reply_message_usage)
         context.startActivity(Intent(context, MainActivity::class.java).apply { 
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("NAVIGATE_TO", "alarm_trigger"); putExtra("ALARM_LABEL", msg); putExtra("isAgendaEvent", true); putExtra("agendaTitle", "BERICHT VAN BEHEERDER")
+            putExtra("NAVIGATE_TO", "alarm_trigger"); putExtra("ALARM_LABEL", msg); putExtra("isAgendaEvent", true); putExtra("agendaTitle", context.getString(R.string.remote_admin_message_title))
         })
-        return "✅ Bericht gestuurd"
+        return context.getString(R.string.sms_reply_message_sent)
     }
 
     private fun processPing(context: Context): String {
         context.startActivity(Intent(context, MainActivity::class.java).apply { 
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("NAVIGATE_TO", "alarm_trigger"); putExtra("ALARM_LABEL", "ALLES GOED? KLIK OP BEGREPEN."); putExtra("isAgendaEvent", true); putExtra("agendaTitle", "WELZIJNS-CHECK")
+            putExtra("NAVIGATE_TO", "alarm_trigger"); putExtra("ALARM_LABEL", context.getString(R.string.sms_reply_ping_label)); putExtra("isAgendaEvent", true); putExtra("agendaTitle", context.getString(R.string.sms_reply_ping_title))
         })
-        return "✅ Check gestart"
+        return context.getString(R.string.sms_reply_ping_started)
     }
 
     private suspend fun processLockSettings(body: String): String {
-        val lock = smsSwitchValue(body) ?: return "❌ Gebruik: #SLOT AAN/UIT"
+        val lock = smsSwitchValue(body) ?: return LauncherApp.instance.getString(R.string.sms_reply_lock_usage)
         LauncherApp.instance.settingsRepository.setSettingsLocked(lock)
-        return if (lock) "✅ Instellingen DICHT" else "✅ Instellingen OPEN"
+        return if (lock) LauncherApp.instance.getString(R.string.sms_reply_lock_on) else LauncherApp.instance.getString(R.string.sms_reply_lock_off)
     }
 
     private suspend fun processChangePin(body: String): String {
-        val newPin = smsSettingsPin(body) ?: return "❌ Gebruik: #PIN gevolgd door 4 cijfers"
+        val newPin = smsSettingsPin(body) ?: return LauncherApp.instance.getString(R.string.sms_reply_pin_usage)
         LauncherApp.instance.settingsRepository.setPinCode(newPin)
-        return "✅ PIN gewijzigd"
+        return LauncherApp.instance.getString(R.string.sms_reply_pin_changed)
     }
 
     private suspend fun processAddContact(context: Context, body: String): String {
         val parts = body.split(" ").filter { it.isNotBlank() }
-        if (parts.size < 3) return "❌ #CONTACT Naam Nr"
+        if (parts.size < 3) return context.getString(R.string.sms_reply_contact_usage)
         LauncherApp.instance.database.contactDao().insert(QuickContact(name = parts[1], phoneNumber = parts[2], isSosContact = false))
-        return "✅ Contact toegevoegd"
+        return context.getString(R.string.sms_reply_contact_added)
     }
 
     private suspend fun processStock(body: String): String {
         val parts = body.split(" ").filter { it.isNotBlank() }
-        if (parts.size < 3) return "❌ #VOORRAAD Naam Aantal"
+        if (parts.size < 3) return LauncherApp.instance.getString(R.string.sms_reply_stock_usage)
         val dao = LauncherApp.instance.database.medicationDao()
         val med = dao.getAllSync().find { it.name.contains(parts[1], ignoreCase = true) }
-        return if (med != null) { dao.update(med.copy(stockCount = parts[2].toIntOrNull() ?: 0)); "✅ Voorraad bijgewerkt" }
-        else "❌ Niet gevonden"
+        return if (med != null) { dao.update(med.copy(stockCount = parts[2].toIntOrNull() ?: 0)); LauncherApp.instance.getString(R.string.sms_reply_stock_updated) }
+        else LauncherApp.instance.getString(R.string.sms_reply_not_found)
     }
 
     private suspend fun processAlarm(context: Context, body: String): String {
         val regex = Regex("#WEKKER\\s+(\\d{1,2})[:.,\\s]+(\\d{1,2})(?:\\s+(.*))?", RegexOption.IGNORE_CASE)
-        val m = regex.find(body) ?: return "❌ #WEKKER 08:30"
-        val h = m.groupValues[1].toInt(); val min = m.groupValues[2].toInt(); val l = m.groupValues[3].ifBlank { "Wekker" }
+        val m = regex.find(body) ?: return context.getString(R.string.sms_reply_alarm_usage)
+        val h = m.groupValues[1].toInt(); val min = m.groupValues[2].toInt(); val l = m.groupValues[3].ifBlank { context.getString(R.string.alarm_default_label) }
         if (h in 0..23 && min in 0..59) {
             val alarm = AlarmEntry(hour = h, minute = min, label = l, daysOfWeek = "1,2,3,4,5,6,7")
             val id = LauncherApp.instance.database.alarmDao().insert(alarm)
             AlarmScheduler.scheduleAlarm(context, alarm.copy(id = id))
-            return "✅ Wekker om $h:${String.format("%02d", min)}"
+            return context.getString(R.string.sms_reply_alarm_set, h, min)
         }
-        return "❌ Tijd fout"
+        return context.getString(R.string.sms_reply_time_error)
     }
 
     private suspend fun processMedication(context: Context, body: String): String {
         val regex = Regex("#MEDICIJN\\s+(\\d{1,2})[:.,\\s]+(\\d{1,2})\\s+([^\\s]+)(?:\\s+(.*))?", RegexOption.IGNORE_CASE)
-        val m = regex.find(body) ?: return "❌ #MEDICIJN 12:00 Naam"
-        val h = m.groupValues[1].toInt(); val min = m.groupValues[2].toInt(); val n = m.groupValues[3]; val d = m.groupValues[4].ifBlank { "1 pil" }
+        val m = regex.find(body) ?: return context.getString(R.string.sms_reply_med_usage)
+        val h = m.groupValues[1].toInt(); val min = m.groupValues[2].toInt(); val n = m.groupValues[3]; val d = m.groupValues[4].ifBlank { context.getString(R.string.sms_reply_med_default_dose) }
         if (h in 0..23 && min in 0..59) {
             val med = Medication(name = n, dose = d, times = String.format("%02d:%02d", h, min), stockCount = 30)
             val id = LauncherApp.instance.database.medicationDao().insert(med)
             MedicationAlarmScheduler.scheduleAlarms(context, med.copy(id = id))
-            return "✅ Medicijn toegevoegd"
+            return context.getString(R.string.sms_reply_med_added)
         }
-        return "❌ Tijd fout"
+        return context.getString(R.string.sms_reply_time_error)
     }
 
     private suspend fun processCalendar(context: Context, body: String): String {
         val regex = Regex("#AGENDA\\s+(\\d{1,2})[-/.,\\s]+(\\d{1,2})\\s+(\\d{1,2})[:.,\\s]+(\\d{1,2})\\s+(.*)", RegexOption.IGNORE_CASE)
-        val m = regex.find(body) ?: return "❌ #AGENDA 24-12 14:00 Titel"
+        val m = regex.find(body) ?: return context.getString(R.string.sms_reply_calendar_usage)
         val d = m.groupValues[1].toInt(); val mo = m.groupValues[2].toInt() - 1; val h = m.groupValues[3].toInt(); val mi = m.groupValues[4].toInt(); val t = m.groupValues[5]
         return try {
             val cal = Calendar.getInstance().apply { set(Calendar.MONTH, mo); set(Calendar.DAY_OF_MONTH, d); set(Calendar.HOUR_OF_DAY, h); set(Calendar.MINUTE, mi); set(Calendar.SECOND, 0) }
             if (cal.timeInMillis < System.currentTimeMillis()) cal.add(Calendar.YEAR, 1)
             val v = ContentValues().apply { put(CalendarContract.Events.DTSTART, cal.timeInMillis); put(CalendarContract.Events.DTEND, cal.timeInMillis + 3600000); put(CalendarContract.Events.TITLE, t); put(CalendarContract.Events.CALENDAR_ID, getPrimaryCalendarId(context)); put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().id) }
             context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, v)
-            "✅ Afspraak '$t' ingepland"
-        } catch (e: Exception) { "❌ Agenda fout" }
+            context.getString(R.string.sms_reply_calendar_added, t)
+        } catch (e: Exception) { context.getString(R.string.sms_reply_calendar_error) }
     }
 
     private fun getPrimaryCalendarId(context: Context): Long {
@@ -652,10 +645,10 @@ class SmsReceiver : BroadcastReceiver() {
     }
 
     private fun sendHelpMessages(context: Context, address: String) {
-        val msg1 = "Codes 1:\n#WAAR, #STATUS, #STAPPEN, #PING, #BEL_TERUG, #LAMP [AAN/UIT], #KNIPPER, #OPEN [App], #BERICHT [tekst], #VEILIG [AAN/UIT]"
-        val msg2 = "Codes 2:\n#WIFI [AAN/UIT], #BT [AAN/UIT], #STIL [AAN/UIT], #LETTER [1-5], #THEMA [1-3], #APP_LIJST, #INFO_PLUS"
-        val msg3 = "Codes 3:\n#SLOT [AAN/UIT], #PIN [Code], #VOORRAAD [Naam] [Nr], #CONTACT [Naam] [Nr], #VOLUME [0-10], #HELDER [1-10]"
-        val msg4 = "Codes 4:\n#BLOKKEER [Nr], #SCHERM_TIJD [1/2/5/MAX], #LAATSTE_OPROEP, #SOS_NU, #RESTART, #AGENDA_VANDAAG, #WEKKERS_LIJST, #VOLUME_MEDIA [0-10], #NETWERK, #RADIO_STOP"
+        val msg1 = context.getString(R.string.sms_help_codes_1)
+        val msg2 = context.getString(R.string.sms_help_codes_2)
+        val msg3 = context.getString(R.string.sms_help_codes_3)
+        val msg4 = context.getString(R.string.sms_help_codes_4)
         sendReply(context, address, msg1); sendReply(context, address, msg2); sendReply(context, address, msg3); sendReply(context, address, msg4)
     }
 

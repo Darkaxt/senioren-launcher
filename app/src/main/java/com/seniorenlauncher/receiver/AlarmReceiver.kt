@@ -9,10 +9,11 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.seniorenlauncher.LauncherApp
 import com.seniorenlauncher.MainActivity
+import com.seniorenlauncher.R
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val label = intent.getStringExtra("ALARM_LABEL") ?: "Wekker"
+        val label = intent.getStringExtra("ALARM_LABEL") ?: context.getString(R.string.alarm_default_label)
         val alarmId = intent.getLongExtra("ALARM_ID", -1L)
         val soundUri = intent.getStringExtra("ALARM_SOUND")
         val hour = intent.getIntExtra("ALARM_HOUR", -1)
@@ -47,8 +48,8 @@ class AlarmReceiver : BroadcastReceiver() {
 
         val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("⏰ WEKKER")
-            .setContentText("Tik om te openen: $label")
+            .setContentTitle(context.getString(R.string.alarm_notif_title))
+            .setContentText(context.getString(R.string.alarm_notif_text, label))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setFullScreenIntent(pendingIntent, true)

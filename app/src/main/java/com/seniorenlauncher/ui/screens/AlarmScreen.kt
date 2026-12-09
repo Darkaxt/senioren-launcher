@@ -25,11 +25,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.seniorenlauncher.R
 import com.seniorenlauncher.data.model.AlarmEntry
 import com.seniorenlauncher.ui.components.ScreenHeader
 import com.seniorenlauncher.ui.components.TimeStepper
@@ -62,7 +64,7 @@ fun AlarmScreen(onBack: () -> Unit, viewModel: AlarmViewModel = viewModel()) {
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
-            ScreenHeader("Wekker", onBack)
+            ScreenHeader(stringResource(R.string.alarm_screen_title), onBack)
             
             if (!canScheduleExact) {
                 Card(
@@ -83,7 +85,7 @@ fun AlarmScreen(onBack: () -> Unit, viewModel: AlarmViewModel = viewModel()) {
                         Icon(Icons.Default.Warning, null, tint = Color(0xFFE65100))
                         Spacer(Modifier.width(12.dp))
                         Text(
-                            "Toestemming nodig voor nauwkeurige wekkers. Tik hier.",
+                            stringResource(R.string.alarm_exact_perm_banner),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFFE65100)
@@ -94,7 +96,7 @@ fun AlarmScreen(onBack: () -> Unit, viewModel: AlarmViewModel = viewModel()) {
 
             if (alarms.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text("Geen wekkers ingesteld", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.alarm_empty), fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 LazyColumn(
@@ -128,7 +130,7 @@ fun AlarmScreen(onBack: () -> Unit, viewModel: AlarmViewModel = viewModel()) {
                 .size(72.dp),
             containerColor = MaterialTheme.colorScheme.primary
         ) {
-            Icon(Icons.Default.Add, contentDescription = "Wekker toevoegen", modifier = Modifier.size(36.dp))
+            Icon(Icons.Default.Add, contentDescription = stringResource(R.string.alarm_add_cd), modifier = Modifier.size(36.dp))
         }
     }
 
@@ -188,7 +190,7 @@ fun AlarmItem(alarm: AlarmEntry, onToggle: () -> Unit, onDelete: () -> Unit, onE
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                             Icon(Icons.Default.WbSunny, null, Modifier.size(16.dp), tint = Color(0xFFE65100))
                             Spacer(Modifier.width(4.dp))
-                            Text("Met ochtendritueel", fontSize = 14.sp, color = Color(0xFFE65100))
+                            Text(stringResource(R.string.alarm_morning_routine_badge), fontSize = 14.sp, color = Color(0xFFE65100))
                         }
                     }
                 }
@@ -200,12 +202,13 @@ fun AlarmItem(alarm: AlarmEntry, onToggle: () -> Unit, onDelete: () -> Unit, onE
                 )
 
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.Delete, contentDescription = "Verwijderen", tint = Color.Red)
+                    Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.alarm_delete_cd), tint = Color.Red)
                 }
             }
             
+            val context = LocalContext.current
             Text(
-                text = getDaysDisplay(alarm.daysOfWeek),
+                text = getDaysDisplay(context, alarm.daysOfWeek),
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp)
@@ -214,12 +217,20 @@ fun AlarmItem(alarm: AlarmEntry, onToggle: () -> Unit, onDelete: () -> Unit, onE
     }
 }
 
-fun getDaysDisplay(daysString: String): String {
+fun getDaysDisplay(context: Context, daysString: String): String {
     val days = daysString.split(",").filter { it.isNotBlank() }.map { it.toInt() }
-    if (days.size == 7) return "Elke dag"
-    if (days.isEmpty()) return "Nooit"
+    if (days.size == 7) return context.getString(R.string.alarm_days_every_day)
+    if (days.isEmpty()) return context.getString(R.string.alarm_days_never)
     
-    val dayNames = listOf("Zo", "Ma", "Di", "Wo", "Do", "Vr", "Za")
+    val dayNames = listOf(
+        context.getString(R.string.day_short_sun),
+        context.getString(R.string.day_short_mon),
+        context.getString(R.string.day_short_tue),
+        context.getString(R.string.day_short_wed),
+        context.getString(R.string.day_short_thu),
+        context.getString(R.string.day_short_fri),
+        context.getString(R.string.day_short_sat)
+    )
     return days.sorted().joinToString(", ") { dayNames[it - 1] }
 }
 
@@ -244,7 +255,7 @@ fun AlarmEditDialog(initialAlarm: AlarmEntry, isNew: Boolean, onDismiss: () -> U
     // Fetch real system sounds
     val systemSounds = remember {
         val list = mutableListOf<SoundInfo>()
-        list.add(SoundInfo("Standaard", RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM).toString()))
+        list.add(SoundInfo(context.getString(R.string.alarm_sound_default), RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM).toString()))
         
         val rm = RingtoneManager(context)
         rm.setType(RingtoneManager.TYPE_ALARM)
@@ -302,7 +313,7 @@ fun AlarmEditDialog(initialAlarm: AlarmEntry, isNew: Boolean, onDismiss: () -> U
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text(if (isNew) "Nieuwe Wekker" else "Wekker Aanpassen", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(if (isNew) R.string.alarm_dialog_new else R.string.alarm_dialog_edit), fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 
                 // --- Taak 2: TimeStepper (Plus/Min Knoppen) ---
                 Row(
@@ -313,7 +324,7 @@ fun AlarmEditDialog(initialAlarm: AlarmEntry, isNew: Boolean, onDismiss: () -> U
                     TimeStepper(
                         value = hour,
                         range = 0..23,
-                        label = "Uren",
+                        label = stringResource(R.string.alarm_hours),
                         onValueChange = { hour = it },
                         fontSize = 52.sp,
                         buttonSize = 64.dp
@@ -322,7 +333,7 @@ fun AlarmEditDialog(initialAlarm: AlarmEntry, isNew: Boolean, onDismiss: () -> U
                     TimeStepper(
                         value = minute,
                         range = 0..59,
-                        label = "Minuten",
+                        label = stringResource(R.string.alarm_minutes),
                         onValueChange = { minute = it },
                         fontSize = 52.sp,
                         buttonSize = 64.dp
@@ -332,7 +343,7 @@ fun AlarmEditDialog(initialAlarm: AlarmEntry, isNew: Boolean, onDismiss: () -> U
                 OutlinedTextField(
                     value = label,
                     onValueChange = { label = it },
-                    label = { Text("Naam van de wekker") },
+                    label = { Text(stringResource(R.string.alarm_name_label)) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
                 )
@@ -351,8 +362,8 @@ fun AlarmEditDialog(initialAlarm: AlarmEntry, isNew: Boolean, onDismiss: () -> U
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("Ochtendritueel", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            Text("Weerbericht openen", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.alarm_morning_routine_title), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.alarm_morning_routine_subtitle), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(
                             checked = isMorningRoutine,
@@ -361,14 +372,14 @@ fun AlarmEditDialog(initialAlarm: AlarmEntry, isNew: Boolean, onDismiss: () -> U
                         )
                     }
                     Text(
-                        "Indien ingeschakeld opent de app 's ochtends automatisch het weerbericht na het uitzetten.",
+                        stringResource(R.string.alarm_morning_routine_desc),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 8.dp)
                     )
                 }
 
-                Text("Kies Geluid:", fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Start))
+                Text(stringResource(R.string.alarm_choose_sound), fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Start))
                 var expanded by remember { mutableStateOf(false) }
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Box(Modifier.weight(1f)) {
@@ -404,13 +415,21 @@ fun AlarmEditDialog(initialAlarm: AlarmEntry, isNew: Boolean, onDismiss: () -> U
                         onClick = { playPreview(selectedSound.uri) },
                         modifier = Modifier.size(56.dp).background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(12.dp))
                     ) {
-                        Icon(Icons.Default.PlayArrow, "Beluister", tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.Default.PlayArrow, stringResource(R.string.alarm_preview_sound_cd), tint = MaterialTheme.colorScheme.primary)
                     }
                 }
 
-                Text("Dagen:", fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Start))
+                Text(stringResource(R.string.alarm_days_label), fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Start))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    val dayNames = listOf("Zo", "Ma", "Di", "Wo", "Do", "Vr", "Za")
+                    val dayNames = listOf(
+                        stringResource(R.string.day_short_sun),
+                        stringResource(R.string.day_short_mon),
+                        stringResource(R.string.day_short_tue),
+                        stringResource(R.string.day_short_wed),
+                        stringResource(R.string.day_short_thu),
+                        stringResource(R.string.day_short_fri),
+                        stringResource(R.string.day_short_sat)
+                    )
                     for (i in 1..7) {
                         val isSelected = selectedDays.contains(i)
                         Box(
@@ -444,7 +463,7 @@ fun AlarmEditDialog(initialAlarm: AlarmEntry, isNew: Boolean, onDismiss: () -> U
                         modifier = Modifier.weight(1f).height(60.dp),
                         shape = RoundedCornerShape(16.dp)
                     ) {
-                        Text("ANNULEREN", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.alarm_cancel), fontWeight = FontWeight.Bold)
                     }
                     Button(
                         onClick = { 
@@ -462,7 +481,7 @@ fun AlarmEditDialog(initialAlarm: AlarmEntry, isNew: Boolean, onDismiss: () -> U
                         enabled = selectedDays.isNotEmpty(),
                         shape = RoundedCornerShape(16.dp)
                     ) {
-                        Text("OPSLAAN", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.alarm_save), fontWeight = FontWeight.Bold)
                     }
                 }
             }

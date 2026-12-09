@@ -29,10 +29,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.seniorenlauncher.R
 import com.seniorenlauncher.service.SeniorInCallService
 
 /**
@@ -166,7 +168,8 @@ fun IncomingCallScreen(onEnd: () -> Unit = {}) {
         } else null
     }
     
-    val displayName = contactName ?: rawNumber.ifEmpty { "Onbekend Nummer" }
+    val unknownNumberLabel = stringResource(R.string.call_unknown_number)
+    val displayName = contactName ?: rawNumber.ifEmpty { unknownNumberLabel }
     val isRinging = callState == Call.STATE_RINGING
     val isSpeakerOn = audioState?.route == CallAudioState.ROUTE_SPEAKER
 
@@ -182,7 +185,7 @@ fun IncomingCallScreen(onEnd: () -> Unit = {}) {
         Spacer(Modifier.height(32.dp))
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = if (isRinging) "INKOMENDE OPROEP" else "IN GESPREK",
+                text = stringResource(if (isRinging) R.string.call_incoming else R.string.call_in_progress),
                 color = Color.White.copy(alpha = 0.7f),
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold
@@ -227,7 +230,7 @@ fun IncomingCallScreen(onEnd: () -> Unit = {}) {
                         Icon(Icons.Default.CallEnd, null, modifier = Modifier.size(40.dp))
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "WEIGEREN", 
+                            stringResource(R.string.call_reject), 
                             fontSize = 18.sp, 
                             fontWeight = FontWeight.Black,
                             textAlign = TextAlign.Center,
@@ -250,7 +253,7 @@ fun IncomingCallScreen(onEnd: () -> Unit = {}) {
                         Icon(Icons.Default.Call, null, modifier = Modifier.size(40.dp))
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "OPNEMEN", 
+                            stringResource(R.string.call_answer), 
                             fontSize = 18.sp, 
                             fontWeight = FontWeight.Black,
                             textAlign = TextAlign.Center,
@@ -288,7 +291,7 @@ fun IncomingCallScreen(onEnd: () -> Unit = {}) {
                         )
                         Spacer(Modifier.width(12.dp))
                         Text(
-                            if (isSpeakerOn) "LUIDSPREKER AAN" else "LUIDSPREKER UIT", 
+                            stringResource(if (isSpeakerOn) R.string.call_speaker_on else R.string.call_speaker_off), 
                             fontSize = 22.sp, 
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center
@@ -312,7 +315,7 @@ fun IncomingCallScreen(onEnd: () -> Unit = {}) {
                         Icon(Icons.Default.CallEnd, null, modifier = Modifier.size(40.dp))
                         Spacer(Modifier.width(12.dp))
                         Text(
-                            "OPHANGEN", 
+                            stringResource(R.string.call_hang_up), 
                             fontSize = 26.sp, 
                             fontWeight = FontWeight.Black,
                             textAlign = TextAlign.Center

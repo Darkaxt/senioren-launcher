@@ -23,6 +23,8 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.seniorenlauncher.R
 import com.seniorenlauncher.util.PermissionUtils
 import kotlinx.coroutines.delay
 
@@ -46,8 +48,8 @@ fun FallDetectionDialog(
 
     if (!hasPermission) {
         PermissionRequestDialog(
-            title = "SOS Toegang",
-            description = "Om hulp te kunnen inschakelen bij een val hebben we toestemming nodig voor locatie, bellen en SMS.",
+            title = stringResource(R.string.sos_permission_title),
+            description = stringResource(R.string.fall_permission_desc),
             onDismiss = onCancel,
             onGrant = {
                 permissionLauncher.launch(PermissionUtils.getRequiredSosPermissions().toTypedArray())
@@ -89,7 +91,7 @@ fun FallDetectionDialog(
                 )
 
                 Text(
-                    "VAL GEDETECTEERD!",
+                    stringResource(R.string.fall_detected_title),
                     fontSize = 32.sp,
                     fontWeight = FontWeight.Black,
                     color = Color.White,
@@ -97,7 +99,7 @@ fun FallDetectionDialog(
                 )
 
                 Text(
-                    "Bent u gevallen? We gaan hulp inschakelen over:",
+                    stringResource(R.string.fall_detected_question),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
@@ -121,11 +123,11 @@ fun FallDetectionDialog(
                 Button(
                     onClick = onCancel,
                     interactionSource = cancelInteractionSource,
-                    modifier = Modifier.fillMaxWidth().height(90.dp).scale(cancelScale),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 90.dp).scale(cancelScale),
                     colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFFEF4444)),
                     shape = RoundedCornerShape(40.dp)
                 ) {
-                    Text("STOP / ANNULEER", fontSize = 24.sp, fontWeight = FontWeight.Black)
+                    Text(stringResource(R.string.sos_countdown_cancel), fontSize = 24.sp, fontWeight = FontWeight.Black)
                 }
 
                 val confirmInteractionSource = remember { MutableInteractionSource() }
@@ -138,12 +140,12 @@ fun FallDetectionDialog(
                 OutlinedButton(
                     onClick = onConfirm,
                     interactionSource = confirmInteractionSource,
-                    modifier = Modifier.fillMaxWidth().height(80.dp).scale(confirmScale),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp).scale(confirmScale),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
                     border = BorderStroke(2.dp, Color.White.copy(alpha = 0.5f)),
                     shape = RoundedCornerShape(40.dp)
                 ) {
-                    Text("BEL NU HULP", fontSize = 22.sp, fontWeight = FontWeight.Black)
+                    Text(stringResource(R.string.fall_call_now), fontSize = 22.sp, fontWeight = FontWeight.Black)
                 }
             }
         }

@@ -11,6 +11,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.seniorenlauncher.LauncherApp
 import com.seniorenlauncher.MainActivity
+import com.seniorenlauncher.R
 import kotlinx.coroutines.*
 import java.util.Calendar
 
@@ -21,7 +22,7 @@ class CalendarReminderReceiver : BroadcastReceiver() {
         @OptIn(DelicateCoroutinesApi::class)
         GlobalScope.launch(Dispatchers.IO) {
             try {
-                var eventTitle = "Geplande afspraak"
+                var eventTitle = context.getString(R.string.calendar_default_event_title)
                 var startTime: Long = -1
                 var eventId: Long = System.currentTimeMillis()
 
@@ -51,8 +52,8 @@ class CalendarReminderReceiver : BroadcastReceiver() {
                 val eventHour = cal.get(Calendar.HOUR_OF_DAY)
                 val eventMinute = cal.get(Calendar.MINUTE)
 
-                val eventTimeString = if (eventMinute == 0) "om $eventHour uur" else "om $eventHour uur $eventMinute"
-                val ttsLabel = "U heeft een afspraak voor $eventTitle $eventTimeString."
+                val eventTimeString = if (eventMinute == 0) context.getString(R.string.calendar_time_on_hour, eventHour) else context.getString(R.string.calendar_time_hour_min, eventHour, eventMinute)
+                val ttsLabel = context.getString(R.string.calendar_tts_reminder, eventTitle, eventTimeString)
 
                 // 2. Bouw de Intent (EXTREEM DWINGEND)
                 val notificationId = 9999
@@ -81,7 +82,7 @@ class CalendarReminderReceiver : BroadcastReceiver() {
                 // 3. Bouw de Notificatie
                 val notification = NotificationCompat.Builder(context, LauncherApp.CH_CALENDAR)
                     .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                    .setContentTitle("📅 AFSPRAAK")
+                    .setContentTitle(context.getString(R.string.calendar_notif_title))
                     .setContentText(eventTitle)
                     .setPriority(NotificationCompat.PRIORITY_MAX)
                     .setCategory(NotificationCompat.CATEGORY_ALARM)

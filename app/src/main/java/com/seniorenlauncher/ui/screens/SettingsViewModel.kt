@@ -30,10 +30,6 @@ class SettingsViewModel : ViewModel() {
         viewModelScope.launch { repository.setLayout(l) }
     }
 
-    fun updateFontSize(s: Int) {
-        viewModelScope.launch { repository.setFontSize(s) }
-    }
-
     fun updateLanguage(l: String) {
         viewModelScope.launch { repository.setLanguage(l) }
     }

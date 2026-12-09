@@ -24,11 +24,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import com.seniorenlauncher.R
 import com.seniorenlauncher.ui.components.ScreenHeader
 
 @Composable
@@ -54,13 +56,13 @@ fun MagnifierScreen(onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().background(Color.Black)) {
-        ScreenHeader(title = "Vergrootglas", onBack = onBack)
+        ScreenHeader(title = stringResource(R.string.magnifier_title), onBack = onBack)
         
         if (hasCameraPermission) {
             MagnifierCameraPreview(modifier = Modifier.weight(1f))
         } else {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text("Camera toegang nodig voor het vergrootglas.", color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text(stringResource(R.string.magnifier_camera_required), color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
     }
@@ -154,7 +156,7 @@ fun MagnifierCameraPreview(modifier: Modifier = Modifier) {
                 LargeCircleButton(
                     icon = Icons.Default.Camera,
                     onClick = {
-                        Toast.makeText(context, "Beeld vastgezet (niet echt)", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.magnifier_freeze_toast), Toast.LENGTH_SHORT).show()
                     },
                     color = MaterialTheme.colorScheme.primary
                 )

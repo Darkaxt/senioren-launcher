@@ -1,9 +1,8 @@
 package com.seniorenlauncher.ui.screens
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -12,283 +11,269 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarOutline
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.rememberAsyncImagePainter
 import com.seniorenlauncher.LauncherApp
+import com.seniorenlauncher.R
 import com.seniorenlauncher.data.model.QuickContact
+import com.seniorenlauncher.ui.components.BigButton
 import com.seniorenlauncher.ui.components.ScreenHeader
-import kotlinx.coroutines.launch
+import com.seniorenlauncher.util.WhatsAppActions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
+/**
+ * Familia: the people she calls.
+ *
+ * The saved contacts that have a photo each get a whole page of their own — her picture, then the
+ * two things she can do with that person — and she moves between them by scrolling down. The rest
+ * of the address book follows as a plain large list. The screen is read-only on purpose: contacts
+ * are added and edited by the caregiver, in Settings behind the PIN, so there is nothing here she
+ * can delete or rearrange by accident.
+ */
 @Composable
-fun ContactsScreen(onBack: () -> Unit, settingsVm: SettingsViewModel = viewModel()) {
-    // --- DEMO MODE UIT ---
-    val isDemoMode = false
-
+fun ContactsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val dao = remember { LauncherApp.instance.database.contactDao() }
-    
-    // Bestaande echte data uit de database
-    val realContacts by dao.getAll().collectAsState(initial = emptyList())
-    
-    val contacts = realContacts
-    
-    val settings by settingsVm.settings.collectAsState()
+    val saved by dao.getAll().collectAsState(initial = emptyList())
 
-    var showAddDialog by remember { mutableStateOf(false) }
+    var deviceContacts by remember { mutableStateOf<List<DeviceContact>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        deviceContacts = withContext(Dispatchers.IO) { fetchAllDeviceContacts(context) }
+    }
+
+    val featured = saved.filter { !it.photoUri.isNullOrBlank() }.sortedBy { it.sortOrder }
+    val featuredNumbers = featured.map { normalizeNumber(it.phoneNumber) }.toSet()
+
+    // Everyone else: saved contacts without a photo first, then the device address book, each
+    // number only once.
+    val rest = buildList {
+        saved.filter { it.photoUri.isNullOrBlank() }
+            .forEach { add(DeviceContact(it.name, it.phoneNumber, null)) }
+        addAll(deviceContacts)
+    }.filter { normalizeNumber(it.number).isNotEmpty() && normalizeNumber(it.number) !in featuredNumbers }
+        .distinctBy { normalizeNumber(it.number) }
 
     Column(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp)
     ) {
-        ScreenHeader(title = "Contacten", onBack = onBack)
-        
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "Mijn Lijst", 
-                fontSize = 22.sp, 
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Button(
-                onClick = { showAddDialog = true },
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.heightIn(min = 48.dp).wrapContentHeight(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-            ) {
-                Icon(Icons.Default.Add, null)
-                Spacer(Modifier.width(4.dp))
-                Text("Nieuw", fontSize = 16.sp)
-            }
-        }
+        ScreenHeader(title = stringResource(R.string.contacts), onBack = onBack)
 
-        if (contacts.isEmpty()) {
+        if (featured.isEmpty() && rest.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text(
-                    "Geen favoriete contacten.\nTik op 'Nieuw' om er een toe te voegen.",
+                    stringResource(R.string.contacts_empty),
                     textAlign = TextAlign.Center,
-                    fontSize = 18.sp,
+                    fontSize = 20.sp,
                     color = Color.Gray
                 )
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(bottom = 16.dp)
-            ) {
-                items(contacts) { contact ->
-                    ContactItem(
-                        contact = contact,
-                        onCall = { makeCall(context, contact.phoneNumber) },
-                        onToggleFavorite = {
-                            scope.launch {
-                                dao.insert(contact.copy(isSosContact = !contact.isSosContact))
-                            }
-                        },
-                        onDelete = {
-                            scope.launch {
-                                dao.delete(contact)
-                            }
-                        }
+            return@Column
+        }
+
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(bottom = 24.dp)
+        ) {
+            items(featured, key = { "page-${it.id}" }) { contact ->
+                // Just under a full screen, so the top of the next person shows and it is clear
+                // that scrolling down leads somewhere.
+                FeaturedContactPage(
+                    contact = contact,
+                    modifier = Modifier.fillParentMaxHeight(0.92f)
+                )
+            }
+
+            // The heading only makes sense as a divider under the photo pages; with no photo
+            // pages above it, the list is the whole screen and needs no label.
+            if (rest.isNotEmpty() && featured.isNotEmpty()) {
+                item(key = "agenda-header") {
+                    Text(
+                        stringResource(R.string.contacts_address_book),
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.padding(top = 8.dp)
                     )
                 }
-                item {
-                    Spacer(Modifier.height(16.dp))
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Default.Star, 
-                                contentDescription = null, 
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                "Privacy: Uw contacten worden alleen op dit toestel bewaard en nooit gedeeld met derden.",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                items(rest, key = { "row-${normalizeNumber(it.number)}" }) { entry ->
+                    AddressBookRow(entry = entry, onCall = { makeDirectCall(context, entry.number) })
                 }
             }
         }
-    }
-
-    if (showAddDialog) {
-        AddContactDialog(
-            onDismiss = { showAddDialog = false },
-            onSave = { name, phone ->
-                scope.launch {
-                    dao.insert(QuickContact(name = name, phoneNumber = phone))
-                    showAddDialog = false
-                }
-            }
-        )
-    }
-}
-
-private fun makeCall(context: Context, phoneNumber: String) {
-    try {
-        val intent = Intent(Intent.ACTION_DIAL).apply {
-            data = Uri.parse("tel:$phoneNumber")
-        }
-        context.startActivity(intent)
-    } catch (e: Exception) {
-        Toast.makeText(context, "Kon niet bellen", Toast.LENGTH_SHORT).show()
     }
 }
 
 @Composable
-fun ContactItem(
-    contact: QuickContact, 
-    onCall: () -> Unit, 
-    onToggleFavorite: () -> Unit,
-    onDelete: () -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (contact.isSosContact) Color(0xFFFEF3C7) else MaterialTheme.colorScheme.surfaceVariant
+private fun FeaturedContactPage(contact: QuickContact, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+
+    // Only offer the video call when WhatsApp has actually written an action row for this number.
+    // That needs WhatsApp registered and the number in the system address book; until then the
+    // button is simply absent, rather than a button that fails when she presses it.
+    var videoCallRow by remember(contact.phoneNumber) { mutableStateOf<Long?>(null) }
+    LaunchedEffect(contact.phoneNumber) {
+        videoCallRow = withContext(Dispatchers.IO) {
+            WhatsAppActions.findActionRow(context, contact.phoneNumber, WhatsAppActions.MIME_VIDEO_CALL)
+        }
+    }
+
+    Column(modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color(contact.color).copy(alpha = 0.25f)),
+            contentAlignment = Alignment.Center
+        ) {
+            val photo = contact.photoUri
+            if (!photo.isNullOrBlank()) {
+                Image(
+                    painter = rememberAsyncImagePainter(photo),
+                    contentDescription = contact.name,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Text(contact.emoji, fontSize = 110.sp)
+            }
+        }
+
+        Text(
+            contact.name,
+            fontSize = 30.sp,
+            fontWeight = FontWeight.W900,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)
         )
+
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            BigButton(
+                vectorIcon = Icons.Outlined.Call,
+                label = stringResource(R.string.contact_action_call),
+                color = Color(0xFF38A169),
+                tileHeight = 150.dp,
+                modifier = Modifier.weight(1f),
+                onClick = { makeDirectCall(context, contact.phoneNumber) }
+            )
+            // Both actions are always on the page, side by side, so the page looks the same for
+            // every person. When WhatsApp has written no video row for this number yet — it has
+            // none until WhatsApp is registered and the number is in the system address book — the
+            // video button is dimmed and says so instead of silently doing nothing.
+            val row = videoCallRow
+            BigButton(
+                vectorIcon = Icons.Outlined.Videocam,
+                label = stringResource(R.string.contact_action_video),
+                color = if (row != null) Color(0xFF16A34A) else Color(0xFF16A34A).copy(alpha = 0.35f),
+                tileHeight = 150.dp,
+                modifier = Modifier.weight(1f),
+                onClick = {
+                    if (row == null || !WhatsAppActions.startAction(context, row)) {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.contact_video_unavailable),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun AddressBookRow(entry: DeviceContact, onCall: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onCall),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant
     ) {
         Row(
-            Modifier.padding(12.dp),
+            Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 Modifier
                     .size(56.dp)
                     .clip(CircleShape)
-                    .background(Color(contact.color).copy(alpha = 0.2f)),
+                    .background(Color(0xFF38A169).copy(alpha = 0.18f)),
                 contentAlignment = Alignment.Center
             ) {
-                Text(contact.emoji, fontSize = 28.sp)
+                val photo = entry.photoUri
+                if (!photo.isNullOrBlank()) {
+                    Image(
+                        painter = rememberAsyncImagePainter(photo),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize().clip(CircleShape),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Text(
+                        entry.name.take(1).uppercase(),
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.W900,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-            
             Spacer(Modifier.width(16.dp))
-            
             Column(Modifier.weight(1f)) {
                 Text(
-                    contact.name, 
-                    fontSize = 20.sp, 
+                    entry.name,
+                    fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    contact.phoneNumber, 
-                    fontSize = 16.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    entry.number,
+                    fontSize = 18.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                    maxLines = 1
                 )
             }
-
-            IconButton(onClick = onDelete) {
-                Icon(Icons.Default.Delete, contentDescription = "Verwijderen", tint = Color.Gray)
-            }
-
-            IconButton(onClick = onToggleFavorite) {
-                Icon(
-                    if (contact.isSosContact) Icons.Default.Star else Icons.Default.StarOutline,
-                    contentDescription = "Favoriet",
-                    tint = if (contact.isSosContact) Color(0xFFD97706) else Color.Gray,
-                    modifier = Modifier.size(32.dp)
-                )
-            }
-
-            Surface(
-                onClick = onCall,
-                shape = CircleShape,
-                color = Color(0xFF38A169),
-                modifier = Modifier.size(56.dp)
+            Spacer(Modifier.width(12.dp))
+            Box(
+                Modifier
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF38A169)),
+                contentAlignment = Alignment.Center
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Call, null, tint = Color.White, modifier = Modifier.size(28.dp))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun AddContactDialog(onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
-
-    Dialog(onDismissRequest = onDismiss) {
-        Card(
-            Modifier.fillMaxWidth().padding(16.dp),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Nieuw Contact", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(16.dp))
-                
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Naam") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                Icon(
+                    Icons.Default.Call,
+                    contentDescription = stringResource(R.string.contact_action_call),
+                    tint = Color.White,
+                    modifier = Modifier.size(30.dp)
                 )
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = phone,
-                    onValueChange = { phone = it },
-                    label = { Text("Telefoonnummer") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone
-                    )
-                )
-                
-                Spacer(Modifier.height(24.dp))
-                
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextButton(onClick = onDismiss, Modifier.weight(1f)) {
-                        Text("Annuleren", fontSize = 18.sp)
-                    }
-                    Button(
-                        onClick = { if (name.isNotBlank() && phone.isNotBlank()) onSave(name, phone) },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).wrapContentHeight(),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("Opslaan", fontSize = 18.sp)
-                    }
-                }
             }
         }
     }

@@ -16,6 +16,8 @@ import androidx.core.app.NotificationCompat
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.seniorenlauncher.LauncherApp
+import android.telecom.Call
+import com.seniorenlauncher.R
 import com.seniorenlauncher.data.model.QuickContact
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
@@ -25,12 +27,19 @@ class SOSService : Service() {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val tag = "SOSService"
 
+    private companion object {
+        /** How long to wait for the outgoing call to reach the telecom stack at all. */
+        const val CALL_APPEAR_TIMEOUT_MS = 10_000L
+        /** How long one contact may ring before the chain moves on to the next one. */
+        const val RING_TIMEOUT_MS = 35_000L
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val notification = NotificationCompat.Builder(this, LauncherApp.CH_SOS)
-            .setContentTitle("SOS ALARM ACTIEF")
-            .setContentText("De launcher probeert uw SOS-contacten te bereiken.")
+            .setContentTitle(getString(R.string.sos_notification_title))
+            .setContentText(getString(R.string.sos_notification_text))
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -90,10 +99,11 @@ class SOSService : Service() {
         }
 
         val mapsUrl = location?.let { "https://www.google.com/maps?q=${it.latitude},${it.longitude}" }
+        // The recipients are her sons in Spain, so the alert is in Spanish.
         val message = if (mapsUrl != null) {
-            "Sionro NOODGEVAL! Ik heb direct hulp nodig. Locatie: $mapsUrl"
+            getString(R.string.sos_sms_with_location, mapsUrl)
         } else {
-            "Sionro NOODGEVAL! Ik heb direct hulp nodig. Kon exacte locatie niet bepalen."
+            getString(R.string.sos_sms_no_location)
         }
 
         // 2. SMS versturen naar alle SOS contacten
@@ -112,12 +122,48 @@ class SOSService : Service() {
             }
         }
 
-        // 3. Eerste SOS contact direct bellen
-        val firstContact = sosContacts.first()
-        makeEmergencyCall(firstContact.phoneNumber)
-        
-        // 4. Forceer speaker voor komende gesprekken (Intercom modus)
+        // 3. Speaker first, so whoever picks up is audible wherever the phone is lying.
         SeniorInCallService.setForceSpeaker(true)
+
+        // 4. Call the emergency contacts in their saved order until one of them actually answers.
+        // Upstream only ever dialled the first one and gave up if nobody picked up.
+        for (contact in sosContacts) {
+            makeEmergencyCall(contact.phoneNumber)
+            if (awaitAnswered()) {
+                Log.i(tag, "SOS call answered")
+                return
+            }
+            // Nobody answered: hang up what is left before trying the next number, or the new
+            // call would queue behind a ringing one.
+            SeniorInCallService.endCall()
+            delay(2_000)
+        }
+        Log.w(tag, "No emergency contact answered")
+    }
+
+    /**
+     * True as soon as the outgoing call becomes active, false if it is rejected, hangs up, or rings
+     * unanswered for [RING_TIMEOUT_MS]. The call object is polled rather than the retained state
+     * flow, whose value still describes the previous call when a new one is placed.
+     */
+    private suspend fun awaitAnswered(): Boolean {
+        val call = withTimeoutOrNull(CALL_APPEAR_TIMEOUT_MS) {
+            SeniorInCallService.currentCall.first { it != null }
+        } ?: return false
+
+        return withTimeoutOrNull(RING_TIMEOUT_MS) {
+            var answered = false
+            while (isActive) {
+                val state = call.state
+                if (state == Call.STATE_ACTIVE) {
+                    answered = true
+                    break
+                }
+                if (state == Call.STATE_DISCONNECTED || state == Call.STATE_DISCONNECTING) break
+                delay(500)
+            }
+            answered
+        } ?: false
     }
 
     private fun makeEmergencyCall(phoneNumber: String) {

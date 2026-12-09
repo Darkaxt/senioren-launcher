@@ -9,6 +9,13 @@ import android.media.RingtoneManager
 import androidx.room.Room
 import com.seniorenlauncher.data.db.LauncherDatabase
 import com.seniorenlauncher.data.repository.SettingsRepository
+import com.seniorenlauncher.service.CoverOverlay
+import com.seniorenlauncher.service.CoverState
+import com.seniorenlauncher.util.Speaker
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class LauncherApp : Application() {
     lateinit var database: LauncherDatabase private set
@@ -29,8 +36,8 @@ class LauncherApp : Application() {
         val mgr = getSystemService(NotificationManager::class.java)
         
         // SMS Channel
-        val smsChannel = NotificationChannel(CH_SMS, "SMS Berichten", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Meldingen voor nieuwe SMS-berichten"
+        val smsChannel = NotificationChannel(CH_SMS, getString(R.string.channel_sms_name), NotificationManager.IMPORTANCE_HIGH).apply {
+            description = getString(R.string.channel_sms_desc)
             enableLights(true)
             enableVibration(true)
             setShowBadge(true)
@@ -43,8 +50,8 @@ class LauncherApp : Application() {
         }
 
         // Medicijnen Channel
-        val medsChannel = NotificationChannel(CH_MEDS, "Medicijnen", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Herinneringen voor inname van medicatie"
+        val medsChannel = NotificationChannel(CH_MEDS, getString(R.string.channel_meds_name), NotificationManager.IMPORTANCE_HIGH).apply {
+            description = getString(R.string.channel_meds_desc)
             enableLights(true)
             enableVibration(true)
             setShowBadge(true)
@@ -58,8 +65,8 @@ class LauncherApp : Application() {
         }
 
         // Wekker Channel
-        val alarmChannel = NotificationChannel(CH_ALARM, "Wekkers", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Kanaal voor wekker die moet blijven afgaan"
+        val alarmChannel = NotificationChannel(CH_ALARM, getString(R.string.channel_alarm_name), NotificationManager.IMPORTANCE_HIGH).apply {
+            description = getString(R.string.channel_alarm_desc)
             enableLights(true)
             enableVibration(true)
             setBypassDnd(true)
@@ -72,8 +79,8 @@ class LauncherApp : Application() {
         }
 
         // Agenda Wekker Channel
-        val calendarChannel = NotificationChannel(CH_CALENDAR, "Agenda Wekkers", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Grote meldingen voor agenda afspraken"
+        val calendarChannel = NotificationChannel(CH_CALENDAR, getString(R.string.channel_calendar_name), NotificationManager.IMPORTANCE_HIGH).apply {
+            description = getString(R.string.channel_calendar_desc)
             enableLights(true)
             enableVibration(true)
             setBypassDnd(true)
@@ -86,15 +93,40 @@ class LauncherApp : Application() {
         }
 
         mgr.createNotificationChannels(listOf(
-            NotificationChannel(CH_SOS, "SOS Noodgeval", NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel(CH_SOS, getString(R.string.channel_sos_name), NotificationManager.IMPORTANCE_HIGH),
             medsChannel,
             smsChannel,
             alarmChannel,
             calendarChannel,
-            NotificationChannel(CH_RADIO, "Radio Speler", NotificationManager.IMPORTANCE_LOW),
-            NotificationChannel(CH_BATTERY, "Batterij", NotificationManager.IMPORTANCE_DEFAULT),
-            NotificationChannel(CH_GENERAL, "Algemeen", NotificationManager.IMPORTANCE_DEFAULT)
+            NotificationChannel(CH_RADIO, getString(R.string.channel_radio_name), NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CH_BATTERY, getString(R.string.channel_battery_name), NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(CH_GENERAL, getString(R.string.channel_general_name), NotificationManager.IMPORTANCE_DEFAULT)
         ))
+
+        // The cover. Everything she can do with the phone shut hangs off this: the overlay that
+        // replaces emporia's unreadable clock, and the two domes we take over. The call domes
+        // stay emporia's. No polling -- the state arrives as a broadcast.
+        Speaker.init(this)
+        // Remembered first, then the live broadcasts: a reboot with the cover shut has to show her
+        // something readable without waiting for the cover to be moved.
+        CoverState.restore(this)
+        CoverState.register(this)
+        CoroutineScope(Dispatchers.Main).launch {
+            CoverState.closed.collect { closed ->
+                if (closed) {
+                    withContext(Dispatchers.IO) {
+                        CoverOverlay.setLastCall(CoverOverlay.loadLastCall(this@LauncherApp))
+                        // The microphone dome needs these the instant she stops speaking.
+                        CoverOverlay.setContacts(
+                            runCatching { database.contactDao().getAllSync() }.getOrDefault(emptyList())
+                        )
+                    }
+                    CoverOverlay.show(this@LauncherApp)
+                } else {
+                    CoverOverlay.hide(this@LauncherApp)
+                }
+            }
+        }
     }
 
     companion object {

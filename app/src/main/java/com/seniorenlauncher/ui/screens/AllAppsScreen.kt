@@ -22,11 +22,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.seniorenlauncher.R
 import com.seniorenlauncher.ui.components.ScreenHeader
 import com.seniorenlauncher.util.AppLauncher
 import com.seniorenlauncher.util.InstalledApp
@@ -49,7 +51,7 @@ fun AllAppsScreen(onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().background(Color(0xFF0F172A)).padding(horizontal = 12.dp, vertical = 8.dp)) {
-        ScreenHeader(title = "Alle Apps", onBack = onBack)
+        ScreenHeader(title = stringResource(R.string.all_apps_title), onBack = onBack)
         
         Spacer(Modifier.height(8.dp))
 
@@ -58,7 +60,7 @@ fun AllAppsScreen(onBack: () -> Unit) {
             value = searchQuery,
             onValueChange = { searchQuery = it },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-            placeholder = { Text("Zoek een app...", fontWeight = FontWeight.Bold) },
+            placeholder = { Text(stringResource(R.string.all_apps_search_hint), fontWeight = FontWeight.Bold) },
             leadingIcon = { Icon(Icons.Default.Search, null, tint = Color.White) },
             shape = RoundedCornerShape(40.dp),
             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color.White),

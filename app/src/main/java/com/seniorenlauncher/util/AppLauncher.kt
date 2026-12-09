@@ -7,6 +7,7 @@ import android.graphics.drawable.Drawable
 import android.provider.MediaStore
 import android.util.Log
 import android.widget.Toast
+import com.seniorenlauncher.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -37,7 +38,7 @@ object AppLauncher {
             context.startActivity(intent)
         } catch (e: Exception) {
             Log.e("AppLauncher", "Error opening camera", e)
-            Toast.makeText(context, "Kan camera niet openen", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.launcher_error_camera), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -80,7 +81,7 @@ object AppLauncher {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivity(intent)
             } else {
-                Toast.makeText(context, "RustDesk niet gevonden", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.launcher_error_rustdesk), Toast.LENGTH_LONG).show()
             }
         } catch (e: Exception) {
             Log.e("AppLauncher", "Error starting remote support", e)
@@ -98,7 +99,7 @@ object AppLauncher {
             context.startActivity(intent)
         } catch (e: Exception) {
             Log.e("AppLauncher", "Error opening wifi settings", e)
-            Toast.makeText(context, "Kan wifi-instellingen niet openen", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.launcher_error_wifi), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -119,7 +120,7 @@ object AppLauncher {
                 context.startActivity(intent)
             } catch (e2: Exception) {
                 Log.e("AppLauncher", "Error opening bluetooth settings", e2)
-                Toast.makeText(context, "Kan bluetooth-instellingen niet openen", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.launcher_error_bluetooth), Toast.LENGTH_SHORT).show()
             }
         }
     }

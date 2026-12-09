@@ -47,7 +47,6 @@ val LightColors = lightColorScheme(
 @Composable
 fun SeniorenLauncherTheme(
     appTheme: AppTheme = AppTheme.CLASSIC, 
-    fontSize: Int = 18,
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {
@@ -63,19 +62,13 @@ fun SeniorenLauncherTheme(
         else -> ClassicColors
     }
 
-    val scaleFactor = fontSize / 18f
-    
-    val currentDensity = LocalDensity.current
-    val customDensity = Density(
-        density = currentDensity.density * scaleFactor,
-        fontScale = currentDensity.fontScale * scaleFactor
+    // No density or font-scale override. The launcher used to zoom every screen by a chosen
+    // "text size", and no screen survived the larger settings: labels wrapped one letter per line,
+    // keypads were pushed off the viewport and buttons burst. The screens she uses are sized
+    // generously by hand instead, and Android's own accessibility font scale still applies.
+    MaterialTheme(
+        colorScheme = colorScheme,
+        typography = Typography(),
+        content = content
     )
-
-    CompositionLocalProvider(LocalDensity provides customDensity) {
-        MaterialTheme(
-            colorScheme = colorScheme,
-            typography = Typography(),
-            content = content
-        )
-    }
 }

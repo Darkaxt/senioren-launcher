@@ -69,6 +69,9 @@ fun AppNavigation(
             MessagesScreen(onBack = { navController.popBackStack() }, initialAddress = address)
         }
         composable("camera") { /* Handled in HomeScreen via AppLauncher */ }
+        composable("contacts") { ContactsScreen(onBack = { navController.popBackStack() }) }
+        // The editable list, reached only from Settings and therefore only behind the PIN.
+        composable("contacts_manage") { ContactsManagerScreen(onBack = { navController.popBackStack() }) }
         composable("photos") { PhotosScreen(onBack = { navController.popBackStack() }) }
         composable("alarm") { AlarmScreen(onBack = { navController.popBackStack() }) }
         composable("calendar") { CalendarScreen(onBack = { navController.popBackStack() }) }

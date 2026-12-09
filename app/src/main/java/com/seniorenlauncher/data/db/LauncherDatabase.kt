@@ -19,8 +19,8 @@ abstract class LauncherDatabase : RoomDatabase() {
 @Dao interface ContactDao {
     @Query("SELECT * FROM contacts ORDER BY sortOrder") fun getAll(): Flow<List<QuickContact>>
     @Query("SELECT * FROM contacts ORDER BY sortOrder") suspend fun getAllSync(): List<QuickContact>
-    @Query("SELECT * FROM contacts WHERE isSosContact = 1") fun getSosContacts(): Flow<List<QuickContact>>
-    @Query("SELECT * FROM contacts WHERE isSosContact = 1") suspend fun getSosContactsSync(): List<QuickContact>
+    @Query("SELECT * FROM contacts WHERE isSosContact = 1 ORDER BY sortOrder ASC, id ASC") fun getSosContacts(): Flow<List<QuickContact>>
+    @Query("SELECT * FROM contacts WHERE isSosContact = 1 ORDER BY sortOrder ASC, id ASC") suspend fun getSosContactsSync(): List<QuickContact>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insert(c: QuickContact)
     @Delete suspend fun delete(c: QuickContact)
 }
