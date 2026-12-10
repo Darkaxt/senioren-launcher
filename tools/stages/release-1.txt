@@ -1,0 +1,3 @@
+release-launcher-1
+M9
+Signed release build from a git-ignored signing.properties with the family key, R8 on, upstream self-update switched off in this fork

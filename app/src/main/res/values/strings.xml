@@ -492,7 +492,7 @@
     <string name="sms_reply_silent_denied">❌ Android rechazó el cambio de modo silencio</string>
     <string name="sms_reply_callback_ok">✅ El teléfono le está devolviendo la llamada...</string>
     <string name="sms_reply_callback_error">❌ Error al llamar: sin permisos</string>
-    <string name="sms_reply_update_debug_disabled">❌ Actualizaciones desactivadas en versión de prueba</string>
+    <string name="sms_reply_update_debug_disabled">❌ Este teléfono no se actualiza solo: las actualizaciones las instala la familia</string>
     <string name="sms_reply_update_started">✅ Comprobación de actualizaciones iniciada</string>
     <string name="sms_reply_privacy_status">Estado de privacidad:\n📍 GPS: %1$s\n📩 SMS: %2$s\n📞 LLAMADAS: %3$s</string>
     <string name="sms_reply_perm_ok">OK</string>

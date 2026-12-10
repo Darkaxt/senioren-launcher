@@ -275,7 +275,7 @@ class SmsReceiver : BroadcastReceiver() {
     }
 
     private fun processUpdateCheck(context: Context): String {
-        if (BuildConfig.DEBUG) return context.getString(R.string.sms_reply_update_debug_disabled)
+        if (BuildConfig.DEBUG || !BuildConfig.SELF_UPDATE) return context.getString(R.string.sms_reply_update_debug_disabled)
         CoroutineScope(Dispatchers.Main).launch {
             val manager = com.seniorenlauncher.util.UpdateManager(context)
             val update = manager.checkForUpdates()

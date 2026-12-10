@@ -1,8 +1,21 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
 }
+
+// Release signing. The key and its password never enter the repository: a git-ignored
+// signing.properties beside settings.gradle.kts names the keystore, the file holding its password
+// and the key alias. Without that file a release build is simply left unsigned.
+val signingProps = Properties().apply {
+    val f = rootProject.file("signing.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+val releaseKeystore = signingProps.getProperty("storeFile")?.let { file(it) }?.takeIf { it.exists() }
+val releasePassword = signingProps.getProperty("passwordFile")?.let { file(it) }
+    ?.takeIf { it.exists() }?.readText()?.trim()
 
 android {
     namespace = "com.seniorenlauncher"
@@ -14,8 +27,23 @@ android {
         targetSdk = 36
         versionCode = 15
         versionName = "0.8.8"
-        manifestPlaceholders["launcherUpdatesEnabled"] = "true"
+        // No self-update in this fork. Upstream's updater fetches the original author's GitHub
+        // releases, signed with another key, and would put install prompts on her screen and send
+        // her phone to a server outside the family's premises. Updates come from the family.
+        manifestPlaceholders["launcherUpdatesEnabled"] = "false"
+        buildConfigField("boolean", "SELF_UPDATE", "false")
         manifestPlaceholders["launcherAppLabel"] = "@string/app_name"
+    }
+
+    signingConfigs {
+        create("release") {
+            if (releaseKeystore != null && releasePassword != null) {
+                storeFile = releaseKeystore
+                storePassword = releasePassword
+                keyAlias = signingProps.getProperty("keyAlias")
+                keyPassword = releasePassword
+            }
+        }
     }
 
     buildTypes {
@@ -29,6 +57,7 @@ android {
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (releaseKeystore != null && releasePassword != null) signingConfig = signingConfigs.getByName("release")
         }
     }
 

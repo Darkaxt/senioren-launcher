@@ -68,7 +68,10 @@ printf '  "known_gaps": [],\n'
 printf '  "source_pins": [%s],\n' "$pins"
 # A stage that changes something covered by unit tests declares them as a second target:
 #   TESTS=1 STAGE=<id> bash tools/make-readiness.sh
-if [ -n "${TESTS:-}" ]; then
+if [ -n "${RELEASE:-}" ]; then
+  # A release build: the signed APK (assembleRelease runs lintVitalRelease and, in the launcher, R8).
+  printf '  "checks": [{"id":"release-apk","tool":"gradle","command":[":app:assembleRelease"],"cwd":"%s","environment":{}}],\n' "$PROJECT"
+elif [ -n "${TESTS:-}" ]; then
   printf '  "checks": [{"id":"debug-apk","tool":"gradle","command":[":app:assembleDebug"],"cwd":"%s","environment":{}},{"id":"unit-tests","tool":"gradle","command":[":app:testDebugUnitTest"],"cwd":"%s","environment":{}}],\n' "$PROJECT" "$PROJECT"
 else
   printf '  "checks": [{"id":"debug-apk","tool":"gradle","command":[":app:assembleDebug"],"cwd":"%s","environment":{}}],\n' "$PROJECT"

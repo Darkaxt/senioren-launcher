@@ -15,3 +15,5 @@
 .cxx
 local.properties
 .kotlin
+# Release signing paths: private
+signing.properties

@@ -39,7 +39,7 @@ class UpdateManager(private val context: Context) {
     }
 
     suspend fun checkForUpdates(): GitHubRelease? = withContext(Dispatchers.IO) {
-        if (BuildConfig.DEBUG) return@withContext null
+        if (BuildConfig.DEBUG || !BuildConfig.SELF_UPDATE) return@withContext null
         try {
             val latestRelease = githubService.getLatestRelease()
             val currentVersion = BuildConfig.VERSION_NAME
