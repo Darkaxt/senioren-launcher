@@ -1,0 +1,3 @@
+weather-voice-1
+R1
+Answer the weather question on the cover and add a one-line forecast after the hour and last caller

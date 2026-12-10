@@ -87,4 +87,24 @@ class VoiceCommandParserTest {
     fun aNameWithNoContactsAtAllIsNotACall() {
         assertEquals(VoiceCommand.Unknown, VoiceCommandParser.parse("llama a Tomas", emptyList()))
     }
+
+    @Test
+    fun theWaysSheAsksAboutTheWeather() {
+        for (said in listOf(
+            "¿Qué tiempo hace?",
+            "que tiempo hace hoy",
+            "¿Qué día hace hoy?",
+            "que dia hace",
+            "¿Va a llover?",
+            "el tiempo",
+        )) {
+            assertEquals(said, VoiceCommand.Weather, VoiceCommandParser.parse(said, family))
+        }
+    }
+
+    @Test
+    fun theDateAndTheHourAreNotTheWeather() {
+        assertEquals(VoiceCommand.Unknown, VoiceCommandParser.parse("¿Qué día es hoy?", family))
+        assertEquals(VoiceCommand.Time, VoiceCommandParser.parse("¿Qué hora es?", family))
+    }
 }

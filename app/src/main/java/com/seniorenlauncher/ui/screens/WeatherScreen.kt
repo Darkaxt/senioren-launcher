@@ -1,11 +1,15 @@
 package com.seniorenlauncher.ui.screens
 
+import com.seniorenlauncher.util.Speaker
+import com.seniorenlauncher.weather.WeatherAdvice
+import com.seniorenlauncher.weather.WeatherToday
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
-import android.speech.tts.TextToSpeech
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
@@ -76,11 +80,9 @@ fun WeatherScreen(onBack: () -> Unit, viewModel: WeatherViewModel = viewModel())
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    var tts by remember { mutableStateOf<TextToSpeech?>(null) }
-    DisposableEffect(Unit) {
-        tts = TextToSpeech(context) { status -> if (status == TextToSpeech.SUCCESS) tts?.language = Locale.forLanguageTag("nl-NL") }
-        onDispose { tts?.stop(); tts?.shutdown() }
-    }
+    // The shared Spanish speaker, saying what the cover says for "¿qué tiempo hace?". This screen
+    // used to open its own engine with a Dutch voice.
+    val speakScope = rememberCoroutineScope()
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -180,13 +182,14 @@ fun WeatherScreen(onBack: () -> Unit, viewModel: WeatherViewModel = viewModel())
                                 interactionSource = interactionSourceAudio,
                                 indication = null,
                                 onClick = {
-                                    val statusText = when(safetyStatus) {
-                                        SafetyStatus.RED -> context.getString(if (data.temp > 30) R.string.weather_tts_red_hot else R.string.weather_tts_red_danger)
-                                        SafetyStatus.ORANGE -> context.getString(R.string.weather_tts_orange)
-                                        SafetyStatus.GREEN -> context.getString(R.string.weather_tts_green)
+                                    val app = context.applicationContext
+                                    speakScope.launch {
+                                        val today = WeatherToday.cached(60 * 60 * 1000L) ?: WeatherToday.fetch(app)
+                                        Speaker.say(
+                                            if (today != null) WeatherAdvice.spoken(app, today)
+                                            else app.getString(R.string.cover_voice_weather_failed_spoken)
+                                        )
                                     }
-                                    val speech = context.getString(R.string.weather_tts_speech, data.temp.toInt(), statusText, data.gardenAdvice, data.windowAdvice, data.activityAdvice, data.uvAdvice)
-                                    tts?.speak(speech, TextToSpeech.QUEUE_FLUSH, null, "WeatherSpeak")
                                 }
                             ),
                         shape = RoundedCornerShape(40.dp),

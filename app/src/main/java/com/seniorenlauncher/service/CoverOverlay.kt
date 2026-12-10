@@ -27,6 +27,13 @@ import com.seniorenlauncher.util.Speaker
 import com.seniorenlauncher.voice.VoiceCommand
 import com.seniorenlauncher.voice.VoiceCommandParser
 import com.seniorenlauncher.voice.VoiceListener
+import com.seniorenlauncher.weather.WeatherAdvice
+import com.seniorenlauncher.weather.WeatherToday
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -124,6 +131,11 @@ object CoverOverlay {
     private var contacts: List<QuickContact> = emptyList()
     private var voiceBusy = false
     private val main = Handler(Looper.getMainLooper())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var weatherJob: Job? = null
+
+    /** A weather answer younger than this is reused rather than fetched again. */
+    private const val WEATHER_FRESH_MS = 60 * 60 * 1000L
 
     /**
      * How long an answer stays on the cover before the clock comes back. Deliberately long: she
@@ -344,6 +356,20 @@ object CoverOverlay {
             }
         )
         Speaker.say(spoken.toString())
+
+        // Then the day ahead in one sentence, queued behind the hour so it never cuts it off. A
+        // recent answer is used at once; otherwise it is fetched while the hour is being said, and
+        // simply left out if the network does not answer.
+        val app = context.applicationContext
+        val fresh = WeatherToday.cached(WEATHER_FRESH_MS)
+        if (fresh != null) {
+            Speaker.say(WeatherAdvice.brief(app, fresh), interrupt = false)
+        } else {
+            weatherJob?.cancel()
+            weatherJob = scope.launch {
+                WeatherToday.fetch(app)?.let { Speaker.say(WeatherAdvice.brief(app, it), interrupt = false) }
+            }
+        }
     }
 
     /**
@@ -437,6 +463,26 @@ object CoverOverlay {
                 main.postDelayed({ showClock() }, ANSWER_LINGER_MS)
             }
 
+            is VoiceCommand.Weather -> {
+                // Green while it looks, then the temperature and the sky on the cover and the whole
+                // answer said aloud: what the day will be like, the numbers, what to do about it.
+                showStatus(context.getString(R.string.cover_voice_weather_looking), Tone.WORKING)
+                val app = context.applicationContext
+                weatherJob?.cancel()
+                weatherJob = scope.launch {
+                    val today = WeatherToday.cached(WEATHER_FRESH_MS) ?: WeatherToday.fetch(app)
+                    if (today == null) {
+                        answer(app, R.string.cover_voice_weather_failed, R.string.cover_voice_weather_failed_spoken, Tone.FAILED)
+                        return@launch
+                    }
+                    voiceBusy = false
+                    showStatus(WeatherAdvice.shown(app, today), Tone.WORKING)
+                    Speaker.say(WeatherAdvice.spoken(app, today)) {
+                        main.postDelayed({ showClock() }, ANSWER_LINGER_MS)
+                    }
+                }
+            }
+
             is VoiceCommand.Call -> {
                 val who = command.contact.name
                 showStatus(context.getString(R.string.cover_voice_calling, ContactNames.shown(who)), Tone.WORKING)
@@ -491,6 +537,7 @@ object CoverOverlay {
 
     private fun stopVoice(context: Context) {
         VoiceListener.cancel()
+        weatherJob?.cancel()
         Speaker.stop()
         main.removeCallbacksAndMessages(null)
         (bottomDome as? CoverDomeGlyph)?.active = false

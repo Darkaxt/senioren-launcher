@@ -23,6 +23,9 @@ sealed interface VoiceCommand {
     /** Say the time, the same thing the loudspeaker dome does. */
     data object Time : VoiceCommand
 
+    /** "¿Qué tiempo hace?": today's weather and what to do about it. */
+    data object Weather : VoiceCommand
+
     /** Heard a name that fits more than one person; she has to say which. */
     data class Ambiguous(val contacts: List<QuickContact>) : VoiceCommand
 
@@ -56,9 +59,24 @@ object VoiceCommandParser {
         "que hora tenemos", "me dices la hora",
     )
 
+    /**
+     * Asking about the weather. "Qué día hace" is how it is often asked in Spain; "qué día es" is
+     * the date, and is deliberately not here.
+     */
+    private val WEATHER_PHRASES = listOf(
+        "que tiempo hace hoy", "que tiempo hace", "que tiempo va a hacer", "que tiempo hara",
+        "que dia hace hoy", "que dia hace", "que dia va a hacer",
+        "como esta el tiempo", "como esta el dia", "como hace hoy",
+        "va a llover", "el tiempo", "tiempo",
+    )
+
     fun parse(transcript: String, contacts: List<QuickContact>): VoiceCommand {
         val said = normalise(transcript)
         if (said.isEmpty()) return VoiceCommand.Unknown
+
+        if (WEATHER_PHRASES.any { said == it || said.startsWith("$it ") || said.endsWith(" $it") }) {
+            return VoiceCommand.Weather
+        }
 
         if (TIME_PHRASES.any { said == it || said.startsWith("$it ") || said.endsWith(" $it") }) {
             return VoiceCommand.Time
