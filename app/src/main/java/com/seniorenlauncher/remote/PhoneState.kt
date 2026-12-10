@@ -13,6 +13,7 @@ import android.os.BatteryManager
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.seniorenlauncher.LauncherApp
+import com.seniorenlauncher.ui.screens.fetchAllDeviceContacts
 import kotlinx.coroutines.flow.first
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -28,8 +29,9 @@ import java.util.TimeZone
  * complete picture so I said nothing" is the failure mode that leaves a son staring at an empty
  * screen wondering whether the phone is off.
  *
- * Nothing here reads her messages, her call log or her contacts. The relay could not store them if
- * it wanted to.
+ * Nothing here reads her messages or her call log. Her contact list is reported -- names, numbers,
+ * who is called in an emergency -- because the caregivers maintain it, and it goes only to the
+ * family's own relay.
  */
 object PhoneState {
 
@@ -71,6 +73,40 @@ object PhoneState {
             fallSeconds = settings?.fallCountdownSeconds,
             quietRadius = zone?.third,
             quiet = zone?.let { quietSince != null },
+            lists = runCatching { lists(context) }
+                .onFailure { Log.w(TAG, "could not list the contacts: ${it.javaClass.simpleName}") }
+                .getOrNull(),
+        )
+    }
+
+    /**
+     * Her contacts, blocked numbers and alarms, so a caregiver can see and change them without the
+     * phone in his hand. Only the launcher's own lists and the names and numbers in the address
+     * book; never her messages or her call log.
+     */
+    private suspend fun lists(context: Context): RemoteMessages.Lists {
+        val db = LauncherApp.instance.database
+        val saved = db.contactDao().getAllSync().sortedWith(compareBy({ it.sortOrder }, { it.id }))
+        val book = fetchAllDeviceContacts(context)
+            .filter { entry -> !entry.isMe && saved.none { MaintenanceParsing.sameNumber(it.phoneNumber, entry.number) } }
+            .distinctBy { MaintenanceParsing.numberKey(it.number) }
+        return RemoteMessages.Lists(
+            contacts = saved.map {
+                RemoteMessages.Contact(
+                    id = it.id,
+                    name = it.name,
+                    number = it.phoneNumber,
+                    sos = it.isSosContact,
+                    command = it.canCommand,
+                    order = it.sortOrder,
+                    photo = ContactMaintenance.photoFingerprint(it.photoUri),
+                )
+            },
+            book = book.map { RemoteMessages.BookEntry(it.name, it.number) },
+            blocked = db.blockedDao().getAllSync().map { it.phoneNumber },
+            alarms = db.alarmDao().getAllSync().sortedWith(compareBy({ it.hour }, { it.minute })).map {
+                RemoteMessages.Alarm(it.id, it.hour, it.minute, it.label, it.enabled)
+            },
         )
     }
 

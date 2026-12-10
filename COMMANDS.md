@@ -21,6 +21,7 @@ Crucial for the senior's safety and immediate assistance.
 | **`#SPEAKER`** | Forces the loudspeaker ON for the next incoming call. | If the senior has trouble hearing the phone or holding it. |
 | **`#VEILIG ON`** | Blocks all incoming calls from numbers not in the contacts (Anti-Scam). | To prevent harassment by telemarketers or scammers. |
 | **`#BLOKKEER [nr]`**| Blocks a specific phone number. *Example: `#BLOKKEER 0612345678`* | Manually blocking a persistent harasser. |
+| **`#DEBLOKKEER [nr]`**| Unblocks a number again. *Example: `#DEBLOKKEER 0612345678`* | A number blocked by mistake. |
 
 ---
 
@@ -64,6 +65,7 @@ Manage the calendar and health remotely.
 | **`#VOORRAAD [name] [count]`**| Updates the number of remaining pills. *Example: `#VOORRAAD Aspirin 20`*| Tracking stock after refill. |
 | **`#AGENDA [date] [time] [text]`**| Adds a calendar event. *Example: `#AGENDA 24-12 14:00 Dentist`* | Remote appointment scheduling. |
 | **`#WEKKER [time] [label]`**| Sets a one-time or daily alarm. *Example: `#WEKKER 07:30 Wake up`*| Wake-up or task reminders. |
+| **`#WEKKER_WEG [id]`**| Removes an alarm; the id is the one the caregivers' app shows. *Example: `#WEKKER_WEG 3`* | An alarm that is no longer wanted. |
 | **`#RADIO_STOP`** | Immediately stops any playing radio stream. | If the senior cannot find the stop button. |
 
 ---
@@ -90,8 +92,13 @@ Manage the contact list remotely.
 | Command | Action | Situation |
 |:---|:---|:---|
 | **`#BERICHT [text]`** | Shows a large popup message on the senior's screen. | *Example: `#BERICHT I will be there in 10 minutes!`* |
-| **`#CONTACT [name] [nr]`**| Adds a new contact to the quick-dial list. | *Example: `#CONTACT John 0611223344`* |
-| **`#VERWIJDER_CONTACT [name]`**| Removes a contact from the list. | *Example: `#VERWIJDER_CONTACT John`* |
+| **`#CONTACT [name] [nr]`**| Adds a new contact to the quick-dial list, or renames the one with that number. Names may have several words. | *Example: `#CONTACT John Smith 0611223344`* |
+| **`#CONTACT_WIJZIG [id] [nr] [name]`**| Changes the number and name of the contact with that id. | *Example: `#CONTACT_WIJZIG 4 0611223344 John Smith`* |
+| **`#VERWIJDER_CONTACT [id or name]`**| Removes exactly one contact; an ambiguous name is refused. | *Example: `#VERWIJDER_CONTACT 4`* |
+| **`#SOS [id] AAN/UIT`**| Whether this contact is warned in an emergency (SOS button, fall). The phone refuses to switch off the last one. | *Example: `#SOS 2 AAN`* |
+| **`#BEHEER [id] AAN/UIT`**| Whether this contact may give commands by SMS, separate from SOS. The phone refuses to switch off the last one. | *Example: `#BEHEER 5 AAN`* |
+| **`#VOLGORDE [id] [id] ...`**| Puts the contacts in this order; the ones not named follow. | *Example: `#VOLGORDE 2 1`* |
+| **`#FOTO_WEG [id]`**| Removes the contact's photo. Photos themselves are set from the caregivers' app over the relay, never by SMS. | *Example: `#FOTO_WEG 2`* |
 
 ---
 

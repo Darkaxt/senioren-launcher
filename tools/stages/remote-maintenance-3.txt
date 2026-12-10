@@ -1,0 +1,3 @@
+remote-maintenance-launcher-3
+M3
+Reply text for a removed contact follows the other replies: Contacto eliminado: name, instead of typographic quotes.

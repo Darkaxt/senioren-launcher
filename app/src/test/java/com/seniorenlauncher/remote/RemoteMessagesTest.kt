@@ -71,6 +71,13 @@ class RemoteMessagesTest {
     }
 
     @Test
+    fun `the goodbye carries nothing but its type`() {
+        val json = JSONObject(RemoteMessages.bye())
+        assertEquals("bye", json.getString("t"))
+        assertEquals(1, json.length())
+    }
+
+    @Test
     fun `state sends only what the phone actually knows`() {
         // The point of the test: a phone with no location permission, no fix or no SIM must still
         // be able to say it is alive and at 12%. A missing field is a missing field, never a zero

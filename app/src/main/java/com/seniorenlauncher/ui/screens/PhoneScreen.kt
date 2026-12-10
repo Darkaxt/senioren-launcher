@@ -266,6 +266,8 @@ fun fetchAllDeviceContacts(context: Context): List<DeviceContact> {
                 val number = cursor.getString(1) ?: continue
                 val key = normalizeNumber(number)
                 if (key.isEmpty() || !seen.add(key)) continue
+                // Removed from her lists by a caregiver; the address book itself is not ours to edit.
+                if (com.seniorenlauncher.remote.HiddenNumbers.isHidden(context, number)) continue
                 contacts.add(DeviceContact(name, number, cursor.getString(2)))
             }
         }

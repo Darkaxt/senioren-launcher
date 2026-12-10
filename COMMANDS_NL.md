@@ -40,6 +40,7 @@ Cruciaal voor de directe veiligheid en hulpverlening.
 | **`#SPEAKER`** | Forceert de luidspreker aan voor het eerstvolgende telefoongesprek. |
 | **`#VEILIG AAN`** | Blokkeert alle oproepen van onbekende nummers (anti-scam). |
 | **`#BLOKKEER [nr]`** | Blokkeert een specifiek nummer. *Voorbeeld: `#BLOKKEER 0612345678`* |
+| **`#DEBLOKKEER [nr]`** | Deblokkeert een nummer weer. *Voorbeeld: `#DEBLOKKEER 0612345678`* |
 
 ---
 
@@ -83,6 +84,7 @@ Beheer medicatie en afspraken op afstand.
 | **`#VOORRAAD [naam] [aantal]`**| Werkt het aantal pillen bij. *Voorbeeld: `#VOORRAAD Aspirine 20`* |
 | **`#AGENDA [datum] [tijd] [tekst]`** | Voegt een afspraak toe. *Voorbeeld: `#AGENDA 24-12 14:00 Tandarts`* |
 | **`#WEKKER [tijd] [naam]`** | Stelt een wekker in. *Voorbeeld: `#WEKKER 07:30 Opstaan`* |
+| **`#WEKKER_WEG [id]`** | Verwijdert een wekker. *Voorbeeld: `#WEKKER_WEG 3`* |
 | **`#RADIO_STOP`** | Stopt direct de spelende radio. |
 
 ---
@@ -110,7 +112,12 @@ Beheer de contactenlijst op afstand.
 |:---|:---|
 | **`#BERICHT [tekst]`** | Toont een grote popup-melding op het scherm van de senior. *Voorbeeld: `#BERICHT Ik kom over 10 minuten!`* |
 | **`#CONTACT [naam] [nr]`** | Voegt een nieuw contact toe aan de lijst. *Voorbeeld: `#CONTACT Jan 0611223344`* |
-| **`#VERWIJDER_CONTACT [naam]`**| Verwijdert een contactpersoon. *Voorbeeld: `#VERWIJDER_CONTACT Jan`* |
+| **`#VERWIJDER_CONTACT [id of naam]`**| Verwijdert precies één contactpersoon; een dubbelzinnige naam wordt geweigerd. *Voorbeeld: `#VERWIJDER_CONTACT 4`* |
+| **`#CONTACT_WIJZIG [id] [nr] [naam]`** | Wijzigt nummer en naam. *Voorbeeld: `#CONTACT_WIJZIG 4 0611223344 Jan de Vries`* |
+| **`#SOS [id] AAN/UIT`** | Of dit contact bij nood gewaarschuwd wordt. De laatste kan niet uit. *Voorbeeld: `#SOS 2 AAN`* |
+| **`#BEHEER [id] AAN/UIT`** | Of dit contact per SMS opdrachten mag geven. De laatste kan niet uit. *Voorbeeld: `#BEHEER 5 AAN`* |
+| **`#VOLGORDE [id] [id] ...`** | Zet de contacten in deze volgorde. *Voorbeeld: `#VOLGORDE 2 1`* |
+| **`#FOTO_WEG [id]`** | Verwijdert de foto van het contact (foto's gaan alleen via de relay). *Voorbeeld: `#FOTO_WEG 2`* |
 
 ---
 

@@ -29,6 +29,7 @@ import android.telephony.SmsManager
 import android.telephony.TelephonyManager
 import android.util.Log
 import com.seniorenlauncher.service.FallDetectionService
+import com.seniorenlauncher.remote.ContactMaintenance
 import com.seniorenlauncher.remote.PhoneState
 import com.seniorenlauncher.service.QuietZone
 import com.seniorenlauncher.service.VolumeGuard
@@ -98,9 +99,11 @@ class SmsReceiver : BroadcastReceiver() {
 
     private suspend fun handleRemoteCommand(context: Context, body: String, sender: String) {
         val dao = LauncherApp.instance.database.contactDao()
-        val sosContacts = dao.getSosContactsSync()
+        // Whoever may command the phone: its own flag since database version 10, not "is an SOS
+        // contact". The migration gave it to everyone who was an SOS contact before.
+        val commanders = dao.getCommandContactsSync()
 
-        if (!isAuthorized(context, sender, sosContacts)) {
+        if (!isAuthorized(context, sender, commanders)) {
             Log.w("SmsReceiver", "Onbevoegd afstandscommando geweigerd")
             return
         }
@@ -134,6 +137,9 @@ class SmsReceiver : BroadcastReceiver() {
         for (cmd in commands) {
             val cmdUpper = cmd.uppercase()
             when {
+                // Contacts, SOS, command rights, photos, blocked numbers, alarms. First, because
+                // "#CONTACT_WIJZIG" and "#WEKKER_WEG" would otherwise be taken by shorter prefixes.
+                ContactMaintenance.handles(cmd) -> results.add(ContactMaintenance.run(context, cmd))
                 cmdUpper.contains("LAUN_GELUID") || cmdUpper.contains("LAUN_ZOEK") -> results.add(processSystemCommand(context, cmdUpper))
                 cmdUpper.startsWith("#SOCKET") -> results.add(processDoorbell(context))
                 cmdUpper.startsWith("#WAAR") -> results.add(processLocation(context))
@@ -149,7 +155,6 @@ class SmsReceiver : BroadcastReceiver() {
                 cmdUpper.startsWith("#PRIVACY") -> results.add(processPrivacyStatus(context))
                 cmdUpper.startsWith("#THEMA") -> results.add(processTheme(cmd))
                 cmdUpper.startsWith("#APP_LIJST") -> results.add(processAppList(context))
-                cmdUpper.startsWith("#VERWIJDER_CONTACT") -> results.add(processDeleteContact(cmd))
                 cmdUpper.startsWith("#NOTIFICATIES_WEG") -> results.add(processClearNotifications(context))
                 cmdUpper.startsWith("#INFO_PLUS") -> results.add(processInfoPlus(context))
                 cmdUpper.startsWith("#VEILIG") -> results.add(processScamProtection(cmdUpper))
@@ -175,7 +180,6 @@ class SmsReceiver : BroadcastReceiver() {
                 cmdUpper.startsWith("#BERICHT") -> results.add(processPopupMessage(context, cmd))
                 cmdUpper.startsWith("#PING") -> results.add(processPing(context))
                 cmdUpper.startsWith("#FLASH") || cmdUpper.startsWith("#FLASHLIGHT") -> results.add(processFlashlight(context, cmdUpper))
-                cmdUpper.startsWith("#CONTACT") -> results.add(processAddContact(context, cmd))
                 cmdUpper.startsWith("#HELDER") -> results.add(processBrightness(context, cmd))
                 cmdUpper.startsWith("#VOLUME") -> results.add(processVolume(context, cmd))
                 cmdUpper.startsWith("#SLOT") -> results.add(processLockSettings(cmd))
@@ -193,13 +197,13 @@ class SmsReceiver : BroadcastReceiver() {
         return results.takeIf { it.isNotEmpty() }?.joinToString("\n")
     }
 
-    private fun isAuthorized(context: Context, sender: String, sosContacts: List<QuickContact>): Boolean {
+    private fun isAuthorized(context: Context, sender: String, commanders: List<QuickContact>): Boolean {
         val telephony = context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
         val country = runCatching { telephony?.simCountryIso }.getOrNull()
             ?.takeIf { it.isNotBlank() }
             ?: runCatching { telephony?.networkCountryIso }.getOrNull()?.takeIf { it.isNotBlank() }
             ?: Locale.getDefault().country
-        return isAuthorizedSmsSender(sender, sosContacts.map { it.phoneNumber }, country) { number, region ->
+        return isAuthorizedSmsSender(sender, commanders.map { it.phoneNumber }, country) { number, region ->
             runCatching { PhoneNumberUtils.formatNumberToE164(number, region) }.getOrNull()
         }
     }
@@ -522,17 +526,6 @@ class SmsReceiver : BroadcastReceiver() {
         return context.getString(R.string.sms_reply_apps_header, apps.joinToString(", "))
     }
 
-    private suspend fun processDeleteContact(body: String): String {
-        val name = body.substringAfter("VERWIJDER_CONTACT").trim()
-        val dao = LauncherApp.instance.database.contactDao()
-        val all = dao.getAllSync()
-        val contact = all.find { it.name.contains(name, ignoreCase = true) }
-        return if (contact != null) {
-            dao.delete(contact)
-            LauncherApp.instance.getString(R.string.sms_reply_contact_deleted, name)
-        } else LauncherApp.instance.getString(R.string.sms_reply_contact_not_found)
-    }
-
     private fun processClearNotifications(context: Context): String {
         com.seniorenlauncher.service.NotificationListener.dismissAll()
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -716,13 +709,6 @@ class SmsReceiver : BroadcastReceiver() {
         val newPin = smsSettingsPin(body) ?: return LauncherApp.instance.getString(R.string.sms_reply_pin_usage)
         LauncherApp.instance.settingsRepository.setPinCode(newPin)
         return LauncherApp.instance.getString(R.string.sms_reply_pin_changed)
-    }
-
-    private suspend fun processAddContact(context: Context, body: String): String {
-        val parts = body.split(" ").filter { it.isNotBlank() }
-        if (parts.size < 3) return context.getString(R.string.sms_reply_contact_usage)
-        LauncherApp.instance.database.contactDao().insert(QuickContact(name = parts[1], phoneNumber = parts[2], isSosContact = false))
-        return context.getString(R.string.sms_reply_contact_added)
     }
 
     private suspend fun processStock(body: String): String {

@@ -123,6 +123,7 @@ fun SosContactSettingsScreen(onBack: () -> Unit) {
                         name = name, 
                         phoneNumber = phone, 
                         isSosContact = true,
+                        canCommand = true,
                         emoji = "🆘",
                         color = 0xFFDC2626
                     ))

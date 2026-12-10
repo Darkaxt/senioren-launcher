@@ -327,6 +327,7 @@ fun SosSetupScreen(onNext: () -> Unit, settingsVm: SettingsViewModel) {
                             name = contact.first, 
                             phoneNumber = contact.second, 
                             isSosContact = true, 
+                            canCommand = true,
                             emoji = "🆘",
                             color = 0xFFDC2626
                         ))

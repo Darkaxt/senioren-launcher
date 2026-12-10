@@ -1,0 +1,3 @@
+remote-maintenance-launcher-2
+M1,M2,M3,M4,M5,M6
+Correction after live validation: the drained frame cut a live session short on poll visits and commands forwarded into the closing socket were lost. Phone keeps busyUntil and says bye then carries out frames until close. RemoteMessages.bye with unit test.

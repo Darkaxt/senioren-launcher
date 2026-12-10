@@ -38,6 +38,9 @@ object RemoteChannel {
     /** Nothing may keep the phone awake longer than this, whatever the relay says. */
     private const val HARD_CAP_MS = 5L * 60 * 1000
 
+    /** How long to wait for the relay to close after `bye`. An older relay never does. */
+    private const val BYE_WAIT_MS = 5_000L
+
     /** Why we are connecting, which decides how long to hang about afterwards. */
     enum class Reason(val lingerMs: Long) {
         /**
@@ -115,22 +118,23 @@ object RemoteChannel {
 
             socket.send(PhoneState.asJson(context))
 
+            // A plain val, so the frame handler below can use it without a smart cast.
+            val live: WebSocket = socket
             val deadline = System.currentTimeMillis() + HARD_CAP_MS
             var leaveAt = deadline
+            // When the last command or photo was carried out, plus the time he is given to send
+            // the next one. `drained` must not cut that short: it follows the queued commands at
+            // once, and on a quarter-hour visit its linger is zero.
+            var busyUntil = 0L
             var drained = false
 
-            while (System.currentTimeMillis() < minOf(deadline, leaveAt)) {
-                val wait = minOf(PING_EVERY_MS, minOf(deadline, leaveAt) - System.currentTimeMillis())
-                val event = withTimeoutOrNull(wait) { events.receive() }
-                if (event == null) {
-                    socket.send(RemoteMessages.ping())
-                    continue
-                }
+            /** One frame from the relay. Returns false when the relay has hung up. */
+            suspend fun handle(event: Event): Boolean {
                 when (event) {
                     is Event.Closed -> {
                         if (!connected) Log.i(TAG, "relay unreachable: ${event.reason}")
                         else Log.i(TAG, "relay hung up: ${event.reason}")
-                        return if (connected) carried else null
+                        return false
                     }
                     is Event.Frame -> when (val message = RemoteMessages.parse(event.text)) {
                         is RemoteMessages.Incoming.Hello -> {
@@ -142,20 +146,31 @@ object RemoteChannel {
                             carried++
                             Log.i(TAG, "carrying out a command from ${message.from}")
                             val answer = RemoteCommands.run(context, message.text, message.from)
-                            socket.send(RemoteMessages.reply(message.id, answer))
+                            live.send(RemoteMessages.reply(message.id, answer))
                             // And what the phone looks like now that it has been done. Half the
                             // commands change something the caregivers' screen shows -- the ring
                             // volume, the church circle, the fall countdown -- and without this
                             // the screen would go on showing the old value until the next poll,
                             // a quarter of an hour of a son doubting whether it worked.
-                            socket.send(PhoneState.asJson(context))
+                            live.send(PhoneState.asJson(context))
                             // He is clearly still there, so start the window again.
-                            leaveAt = System.currentTimeMillis() + maxOf(reason.lingerMs, 15_000)
+                            busyUntil = System.currentTimeMillis() + maxOf(reason.lingerMs, 15_000)
+                            leaveAt = busyUntil
+                        }
+                        is RemoteMessages.Incoming.Photo -> {
+                            connected = true
+                            carried++
+                            Log.i(TAG, "setting a contact photo from ${message.from}")
+                            val answer = ContactMaintenance.setPhoto(context, message.contact, message.jpeg)
+                            live.send(RemoteMessages.reply(message.id, answer))
+                            live.send(PhoneState.asJson(context))
+                            busyUntil = System.currentTimeMillis() + maxOf(reason.lingerMs, 15_000)
+                            leaveAt = busyUntil
                         }
                         is RemoteMessages.Incoming.Drained -> {
                             drained = true
-                            leaveAt = System.currentTimeMillis() + reason.lingerMs
-                            if (reason.lingerMs == 0L) Log.i(TAG, "nothing waiting; leaving")
+                            leaveAt = maxOf(busyUntil, System.currentTimeMillis() + reason.lingerMs)
+                            if (leaveAt <= System.currentTimeMillis()) Log.i(TAG, "nothing waiting; leaving")
                         }
                         is RemoteMessages.Incoming.Error ->
                             Log.w(TAG, "relay refused something: ${message.code} ${message.message}")
@@ -163,8 +178,30 @@ object RemoteChannel {
                             Log.w(TAG, "relay said something we do not understand: ${message.type}")
                     }
                 }
+                return true
+            }
+
+            while (System.currentTimeMillis() < minOf(deadline, leaveAt)) {
+                val wait = minOf(PING_EVERY_MS, minOf(deadline, leaveAt) - System.currentTimeMillis())
+                val event = withTimeoutOrNull(wait) { events.receive() }
+                if (event == null) {
+                    live.send(RemoteMessages.ping())
+                    continue
+                }
+                if (!handle(event)) return if (connected) carried else null
             }
             if (!drained) Log.i(TAG, "leaving on the clock rather than on the relay's word")
+
+            // Say goodbye rather than just hanging up. A caregiver may have sent something in the
+            // very moment the window closed; after `bye` the relay queues it (and his app rings
+            // the doorbell), and whatever it had already forwarded arrives before its close, so it
+            // is carried out here instead of being lost without an answer.
+            live.send(RemoteMessages.bye())
+            val goodbyeUntil = System.currentTimeMillis() + BYE_WAIT_MS
+            while (System.currentTimeMillis() < goodbyeUntil) {
+                val event = withTimeoutOrNull(goodbyeUntil - System.currentTimeMillis()) { events.receive() } ?: break
+                if (!handle(event)) break
+            }
             return if (connected) carried else null
         } catch (e: Exception) {
             Log.w(TAG, "visit failed: ${e.javaClass.simpleName}")

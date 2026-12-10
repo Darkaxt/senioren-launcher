@@ -144,7 +144,7 @@ fun SeniorEmergencyStep(onNext: () -> Unit) {
             onClick = {
                 if (name.isNotBlank() && phone.isNotBlank()) {
                     scope.launch {
-                        contactDao.insert(QuickContact(name = name, phoneNumber = phone, isSosContact = true, emoji = "🆘", color = 0xFFDC2626))
+                        contactDao.insert(QuickContact(name = name, phoneNumber = phone, isSosContact = true, canCommand = true, emoji = "🆘", color = 0xFFDC2626))
                         onNext()
                     }
                 }

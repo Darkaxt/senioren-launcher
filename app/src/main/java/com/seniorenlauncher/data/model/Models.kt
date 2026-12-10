@@ -1,6 +1,7 @@
 package com.seniorenlauncher.data.model
 
 import androidx.annotation.StringRes
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.seniorenlauncher.R
@@ -43,7 +44,14 @@ data class QuickContact(
     val color: Long = 0xFF718096,
     val isSosContact: Boolean = false,
     val sortOrder: Int = 0,
-    val photoUri: String? = null
+    val photoUri: String? = null,
+    /**
+     * May give the phone commands by SMS. Its own flag rather than "is an SOS contact", because
+     * the people who look after the phone and the people who are called when she falls are not
+     * the same list: a grandson can be the one who maintains the phone without being woken at
+     * night by her alarm.
+     */
+    @ColumnInfo(defaultValue = "0") val canCommand: Boolean = false
 )
 
 @Entity(tableName = "blocked_numbers")

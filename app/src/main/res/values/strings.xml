@@ -526,7 +526,7 @@
     <string name="sms_reply_media_vol_error">❌ Error de volumen multimedia</string>
     <string name="sms_reply_flashlight_auto_ok">✅ Linterna ACTIVADA durante %1$d min</string>
     <string name="sms_reply_apps_header">Apps: %1$s</string>
-    <string name="sms_reply_contact_deleted">✅ Contacto &#8217;%1$s&#8217; eliminado</string>
+    <string name="sms_reply_contact_deleted">✅ Contacto eliminado: %1$s</string>
     <string name="sms_reply_contact_not_found">❌ Contacto no encontrado</string>
     <string name="sms_reply_notifications_cleared">✅ Todas las notificaciones borradas</string>
     <string name="sms_reply_info_plus">Info:\n🔋 %1$d%%\n💾 %2$d MB libres\n📱 Android %3$s</string>
@@ -578,8 +578,8 @@
     <string name="sms_reply_calendar_error">❌ Error de agenda</string>
     <string name="sms_help_codes_1">Códigos 1:\n#WAAR, #STATUS, #STAPPEN, #PING, #BEL_TERUG, #LAMP [AAN/UIT], #KNIPPER, #OPEN [App], #BERICHT [texto], #VEILIG [AAN/UIT]</string>
     <string name="sms_help_codes_2">Códigos 2:\n#WIFI [AAN/UIT], #BT [AAN/UIT], #STIL [AAN/UIT], #THEMA [1-3], #APP_LIJST, #INFO_PLUS</string>
-    <string name="sms_help_codes_3">Códigos 3:\n#SLOT [AAN/UIT], #PIN [Código], #VOORRAAD [Nombre] [Núm], #CONTACT [Nombre] [Núm], #VOLUME [0-10], #HELDER [1-10]</string>
-    <string name="sms_help_codes_4">Códigos 4:\n#BLOKKEER [Núm], #SCHERM_TIJD [1/2/5/MAX], #LAATSTE_OPROEP, #SOS_NU, #RESTART, #AGENDA_VANDAAG, #WEKKERS_LIJST, #VOLUME_MEDIA [0-10], #NETWERK, #RADIO_STOP</string>
+    <string name="sms_help_codes_3">Códigos 3:\n#SLOT [AAN/UIT], #PIN [Código], #VOORRAAD [Nombre] [Núm], #CONTACT [Nombre] [Núm], #VERWIJDER_CONTACT [Nombre], #VOLUME [0-10], #HELDER [1-10]</string>
+    <string name="sms_help_codes_4">Códigos 4:\n#BLOKKEER [Núm], #DEBLOKKEER [Núm], #SCHERM_TIJD [1/2/5/MAX], #LAATSTE_OPROEP, #SOS_NU, #RESTART, #AGENDA_VANDAAG, #WEKKERS_LIJST, #VOLUME_MEDIA [0-10], #NETWERK, #RADIO_STOP</string>
     <string name="radio_default_name">Radio</string>
     <string name="radio_status_playing">Sonando...</string>
     <string name="radio_status_paused">En pausa</string>
@@ -896,4 +896,22 @@ TOQUE</string>
     <string name="sms_reply_fall_no_perm">⚠️ El aviso de caída necesita permiso de actividad física en el teléfono</string>
     <string name="sms_reply_fall_error">⚠️ El aviso de caída no se ha podido activar</string>
     <string name="sms_reply_fall_usage">Uso: #VAL AAN, #VAL UIT o #VAL [10-300]</string>
+    <!-- Remote maintenance (docs/REMOTE_MAINTENANCE.md) -->
+    <string name="sms_reply_unknown_command">❌ Orden desconocida</string>
+    <string name="sms_reply_maint_failed">❌ No se ha podido hacer</string>
+    <string name="sms_reply_maint_usage">❌ Uso: %1$s</string>
+    <string name="sms_reply_contact_saved">✅ Contacto guardado: %1$s</string>
+    <string name="sms_reply_contact_ambiguous">❌ Hay varios: %1$s. Usa el número.</string>
+    <string name="sms_reply_last_commander">❌ Es la única persona que puede dar órdenes por SMS. Primero da permiso a otra.</string>
+    <string name="sms_reply_last_sos">❌ Es la única persona que recibe los avisos de SOS. Primero añade otra.</string>
+    <string name="sms_reply_sos_on">✅ %1$s recibe los avisos de SOS</string>
+    <string name="sms_reply_sos_off">✅ %1$s ya no recibe los avisos de SOS</string>
+    <string name="sms_reply_command_on">✅ %1$s puede dar órdenes por SMS</string>
+    <string name="sms_reply_command_off">✅ %1$s ya no puede dar órdenes por SMS</string>
+    <string name="sms_reply_order_saved">✅ Orden de los contactos guardado</string>
+    <string name="sms_reply_photo_set">✅ Foto puesta: %1$s</string>
+    <string name="sms_reply_photo_removed">✅ Foto quitada: %1$s</string>
+    <string name="sms_reply_photo_bad">❌ La foto no se ha podido leer</string>
+    <string name="sms_reply_unblock_ok">✅ Número %1$s desbloqueado</string>
+    <string name="sms_reply_alarm_removed">✅ Alarma quitada</string>
 </resources>

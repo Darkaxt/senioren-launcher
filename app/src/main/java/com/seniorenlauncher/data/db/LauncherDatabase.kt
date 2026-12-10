@@ -1,9 +1,11 @@
 package com.seniorenlauncher.data.db
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.seniorenlauncher.data.model.*
 import kotlinx.coroutines.flow.Flow
 
-@Database(entities = [QuickContact::class, Medication::class, MedicationLog::class, Note::class, CalendarEvent::class, EmergencyInfo::class, AlarmEntry::class, RadioStation::class, WeatherLocation::class, BlockedNumber::class], version = 9, exportSchema = false)
+@Database(entities = [QuickContact::class, Medication::class, MedicationLog::class, Note::class, CalendarEvent::class, EmergencyInfo::class, AlarmEntry::class, RadioStation::class, WeatherLocation::class, BlockedNumber::class], version = 10, exportSchema = false)
 abstract class LauncherDatabase : RoomDatabase() {
     abstract fun contactDao(): ContactDao
     abstract fun medicationDao(): MedicationDao
@@ -14,6 +16,20 @@ abstract class LauncherDatabase : RoomDatabase() {
     abstract fun radioDao(): RadioDao
     abstract fun weatherDao(): WeatherDao
     abstract fun blockedDao(): BlockedDao
+
+    companion object {
+        /**
+         * Command rights become their own column. A real migration, not the destructive fallback:
+         * the fallback would quietly empty her contact list on the next update. Everyone who was
+         * an SOS contact could give commands before, so they keep that right.
+         */
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE contacts ADD COLUMN canCommand INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE contacts SET canCommand = 1 WHERE isSosContact = 1")
+            }
+        }
+    }
 }
 
 @Dao interface ContactDao {
@@ -21,6 +37,7 @@ abstract class LauncherDatabase : RoomDatabase() {
     @Query("SELECT * FROM contacts ORDER BY sortOrder") suspend fun getAllSync(): List<QuickContact>
     @Query("SELECT * FROM contacts WHERE isSosContact = 1 ORDER BY sortOrder ASC, id ASC") fun getSosContacts(): Flow<List<QuickContact>>
     @Query("SELECT * FROM contacts WHERE isSosContact = 1 ORDER BY sortOrder ASC, id ASC") suspend fun getSosContactsSync(): List<QuickContact>
+    @Query("SELECT * FROM contacts WHERE canCommand = 1 ORDER BY sortOrder ASC, id ASC") suspend fun getCommandContactsSync(): List<QuickContact>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insert(c: QuickContact)
     @Delete suspend fun delete(c: QuickContact)
 }
