@@ -6,16 +6,11 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.media.AudioAttributes
-import android.media.Ringtone
-import android.media.RingtoneManager
-import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.provider.Settings
-import android.speech.tts.TextToSpeech
 import android.telephony.SmsManager
 import android.util.Log
 import android.view.WindowManager
@@ -39,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -50,6 +46,8 @@ import com.seniorenlauncher.LauncherApp
 import com.seniorenlauncher.R
 import com.seniorenlauncher.data.model.MedicationLog
 import com.seniorenlauncher.receiver.AlarmReceiver
+import com.seniorenlauncher.service.CoverOverlay
+import com.seniorenlauncher.util.Speaker
 import com.seniorenlauncher.util.MedicationAlarmScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -97,8 +95,6 @@ fun AlarmTriggerScreen(
 
     var isNightLampMode by remember { mutableStateOf(false) }
     var currentTime by remember { mutableStateOf(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())) }
-    var tts: TextToSpeech? by remember { mutableStateOf(null) }
-    var isTtsReady by remember { mutableStateOf(false) }
 
     DisposableEffect(activity) {
         activity?.let { act ->
@@ -124,76 +120,89 @@ fun AlarmTriggerScreen(
         } catch (e: Exception) { null }
     }
 
-    val audioAttributes = AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_ALARM)
-        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-        .build()
+    // What is said, over and over until she answers. There is no ringtone: a tune tells a woman
+    // who hears poorly that something wants her, but not what, and she cannot read the screen
+    // from across the room. The sentence says what it is, in the same clear Spanish voice and at
+    // the same full accessibility volume as everything else this phone says.
+    val medPrefix = stringResource(R.string.medication_alarm_prefix)
+    val spoken = remember(label) {
+        val what = when {
+            isFindPhone -> appContext.getString(R.string.alarm_trigger_tts_find)
+            isRemoteMessage -> appContext.getString(R.string.alarm_trigger_tts_remote, label)
+            isMedication -> appContext.getString(R.string.alarm_trigger_tts_med, label.removePrefix(medPrefix).trim())
+            isAgendaEvent -> appContext.getString(R.string.alarm_trigger_tts_agenda, label)
+            else -> appContext.getString(R.string.alarm_trigger_tts_morning, label)
+        }
+        if (isFindPhone) what else what + " " + appContext.getString(R.string.alarm_trigger_tts_confirm)
+    }
+
+    // Set when she answered, so the spoken goodbye is not cut off by the clean-up below.
+    var acknowledged by remember { mutableStateOf(false) }
+
+    // What the green button does, and what either dome on the shut cover does.
+    val confirm: () -> Unit = {
+        acknowledged = true
+        Speaker.say(appContext.getString(R.string.alarm_trigger_tts_ok))
+        if (isMedication) {
+            scope.launch(Dispatchers.IO) { handleMedicationTakenLogic(alarmId) }
+        } else if (!isAgendaEvent && !isFindPhone && !isRemoteMessage) {
+            val currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+            if (currentHour in 5..10) onNavigateToWeather()
+        }
+        onDismiss()
+    }
+
+    // With the cover shut this screen is veiled and out of reach: what she sees is the cover
+    // window, and what she can press is the two domes. So the reminder goes there too.
+    val coverHeader = stringResource(when {
+        isRemoteMessage -> R.string.alarm_trigger_header_remote
+        isMedication -> R.string.alarm_trigger_header_med
+        isAgendaEvent -> R.string.alarm_trigger_header_agenda
+        isFindPhone -> R.string.alarm_trigger_header_find
+        else -> R.string.alarm_trigger_header_alarm
+    }).dropWhile { !it.isLetter() }.trim()
+    val coverText = when {
+        isFindPhone -> coverHeader
+        isMedication -> coverHeader + "\n" + label.removePrefix(medPrefix).trim()
+        isAgendaEvent && !isRemoteMessage -> coverHeader + "\n" + agendaTitle
+        else -> coverHeader + "\n" + label
+    }
+    DisposableEffect(coverText) {
+        CoverOverlay.showAlert(appContext, coverText) { confirm() }
+        onDispose { CoverOverlay.clearAlert() }
+    }
 
     LaunchedEffect(Unit) {
-        tts = TextToSpeech(appContext) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                tts?.language = Locale.forLanguageTag("nl-NL")
-                tts?.setAudioAttributes(audioAttributes)
-                isTtsReady = true
-            }
-        }
-    }
-
-    val ringtone: Ringtone? = remember {
-        try {
-            val uri = if (soundName != null) Uri.parse(soundName) else RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            RingtoneManager.getRingtone(appContext, uri ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM))?.apply {
-                this.audioAttributes = audioAttributes
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) isLooping = true
-            }
-        } catch (e: Exception) { null }
-    }
-
-    LaunchedEffect(isTtsReady) {
-        if (isTtsReady) {
-            if (isFindPhone) {
-                while(true) {
-                    tts?.speak(appContext.getString(R.string.alarm_trigger_tts_find), TextToSpeech.QUEUE_FLUSH, null, "ZOEK")
-                    delay(4000)
-                }
-            } else {
-                val msg = when {
-                    isRemoteMessage -> appContext.getString(R.string.alarm_trigger_tts_remote, label)
-                    isMedication -> appContext.getString(R.string.alarm_trigger_tts_med, label)
-                    isAgendaEvent -> appContext.getString(R.string.alarm_trigger_tts_agenda, label)
-                    else -> appContext.getString(R.string.alarm_trigger_tts_morning, label)
-                }
-                if (isRemoteMessage) {
-                    tts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "Msg1")
-                    delay(3000)
-                    tts?.speak(msg, TextToSpeech.QUEUE_ADD, null, "Msg2")
-                } else {
-                    tts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "AlarmTTS")
-                }
-            }
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        delay(5 * 60 * 1000L) 
+        delay(5 * 60 * 1000L)
         if (isMedication) handleMedicationMissed(appContext, alarmId)
         onDismiss()
     }
 
+    LaunchedEffect(spoken) {
+        try { wakeLock?.acquire(5 * 60 * 1000L) } catch (e: Exception) {}
+        while (true) {
+            // One short buzz ahead of each sentence, for the phone in a pocket; never a
+            // continuous one.
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) vibrator.vibrate(VibrationEffect.createOneShot(600, 255))
+                else vibrator.vibrate(600)
+            } catch (e: Exception) {}
+            Speaker.say(spoken)
+            delay(if (isFindPhone) 6_000L else 20_000L)
+        }
+    }
+
     LaunchedEffect(Unit) {
-        try { wakeLock?.acquire(5 * 60 * 1000L); ringtone?.play() } catch (e: Exception) {}
-        val timings = longArrayOf(0, 800, 400, 800, 400, 800, 1000)
-        val amplitudes = intArrayOf(0, 255, 0, 255, 0, 255, 0)
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) vibrator.vibrate(VibrationEffect.createWaveform(timings, amplitudes, 0))
-            else vibrator.vibrate(timings, 0)
-        } catch (e: Exception) {}
         while (true) { currentTime = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()); delay(1000) }
     }
 
     DisposableEffect(Unit) {
         onDispose {
-            try { ringtone?.stop(); vibrator.cancel(); tts?.stop(); tts?.shutdown(); if (wakeLock?.isHeld == true) wakeLock.release() } catch (e: Exception) {}
+            try {
+                if (!acknowledged) Speaker.stop()
+                vibrator.cancel()
+                if (wakeLock?.isHeld == true) wakeLock.release()
+            } catch (e: Exception) {}
         }
     }
 
@@ -220,21 +229,23 @@ fun AlarmTriggerScreen(
                 isAgendaEvent -> R.string.alarm_trigger_header_agenda
                 isFindPhone -> R.string.alarm_trigger_header_find
                 else -> R.string.alarm_trigger_header_alarm 
-            }), fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(top = 20.dp))
+            }), fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 20.dp))
         }
         
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 8.dp)) {
             if (isMedication && medPhotoUri != null) {
                 AsyncImage(model = medPhotoUri, contentDescription = null, modifier = Modifier.size(240.dp).clip(RoundedCornerShape(32.dp)).background(Color.White.copy(alpha = 0.1f)), contentScale = ContentScale.Crop)
                 Spacer(Modifier.height(24.dp))
-                Text(text = label, fontSize = 40.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center)
+                Text(text = label, fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center)
             } else if (isRemoteMessage) {
                 Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(100.dp))
                 Spacer(Modifier.height(20.dp))
                 Text(text = label, fontSize = 48.sp, fontWeight = FontWeight.Black, color = Color.White, textAlign = TextAlign.Center, lineHeight = 56.sp)
             } else {
-                Text(text = currentTime, fontSize = 120.sp, fontWeight = FontWeight.Black, color = Color.White)
-                Text(text = if (isAgendaEvent) agendaTitle else label, fontSize = 32.sp, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.9f), textAlign = TextAlign.Center)
+                // 88 dp and never wrapped: at 120 sp "15:27" was wider than the panel, its last
+                // digit wrapped onto a second line, and that line was drawn over the first.
+                Text(text = currentTime, fontSize = with(LocalDensity.current) { 88.dp.toSp() }, fontWeight = FontWeight.Black, color = Color.White, maxLines = 1, softWrap = false)
+                Text(text = if (isAgendaEvent) agendaTitle else label, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.9f), textAlign = TextAlign.Center)
             }
         }
 
@@ -248,15 +259,7 @@ fun AlarmTriggerScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Timer, null, modifier = Modifier.size(32.dp)); Spacer(Modifier.width(12.dp)); Text(stringResource(R.string.alarm_trigger_snooze), fontSize = 22.sp, fontWeight = FontWeight.Black) }
                 }
             }
-            Button(onClick = { 
-                if (isMedication) {
-                    scope.launch(Dispatchers.IO) { handleMedicationTakenLogic(alarmId) }
-                } else if (!isAgendaEvent && !isFindPhone && !isRemoteMessage) {
-                    val currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-                    if (currentHour in 5..10) onNavigateToWeather()
-                }
-                onDismiss() 
-            }, modifier = Modifier.fillMaxWidth().height(if (isMedication || isRemoteMessage) 150.dp else 120.dp), colors = ButtonDefaults.buttonColors(containerColor = if (isMedication || isAgendaEvent || isFindPhone || isRemoteMessage) Color(0xFF10B981) else Color(0xFFEF4444)), shape = RoundedCornerShape(24.dp)) {
+            Button(onClick = confirm, modifier = Modifier.fillMaxWidth().height(if (isMedication || isRemoteMessage) 150.dp else 120.dp), colors = ButtonDefaults.buttonColors(containerColor = if (isMedication || isAgendaEvent || isFindPhone || isRemoteMessage) Color(0xFF10B981) else Color(0xFFEF4444)), shape = RoundedCornerShape(24.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Icon(if (isMedication || isAgendaEvent || isFindPhone || isRemoteMessage) Icons.Default.Check else Icons.Default.AlarmOff, null, modifier = Modifier.size(48.dp)); Spacer(Modifier.width(16.dp)); Text(text = stringResource(when { isMedication -> R.string.alarm_trigger_btn_taken; isRemoteMessage || isAgendaEvent || isFindPhone -> R.string.alarm_trigger_btn_ok; else -> R.string.alarm_trigger_btn_off }), fontSize = 32.sp, fontWeight = FontWeight.Black) }
             }
         }

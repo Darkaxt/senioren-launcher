@@ -164,6 +164,8 @@ object CoverOverlay {
         LISTENING(Color.parseColor("#FFD400"), Color.BLACK),
         WORKING(Color.parseColor("#00C853"), Color.BLACK),
         FAILED(Color.parseColor("#D50000"), Color.WHITE),
+        /** Something for her to read and answer: a reminder, a medicine, a family message. */
+        ALERT(Color.WHITE, Color.BLACK),
     }
 
     val isShowing: Boolean get() = content != null
@@ -188,6 +190,9 @@ object CoverOverlay {
         }
 
         refresh(app)
+        // A reminder that was already up when the cover was shut goes straight onto it.
+        val pending = alertText
+        if (pending != null && fallSeconds == null) showStatus(pending, Tone.ALERT)
         tickReceiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) = refresh(app)
         }.also { app.registerReceiver(it, IntentFilter(Intent.ACTION_TIME_TICK)) }
@@ -324,6 +329,52 @@ object CoverOverlay {
         main.post { showClock() }
     }
 
+    /** The reminder on the cover, or null. Only a fall countdown goes over it. */
+    @Volatile
+    private var alertText: String? = null
+    @Volatile
+    private var alertAck: (() -> Unit)? = null
+
+    /**
+     * Put a reminder on the cover until she answers it.
+     *
+     * With the cover shut the launcher's reminder screen is veiled and its button is under the
+     * opaque plastic, so a reminder that only lived there was a voice from a phone she could not
+     * answer without opening it. It goes in the window instead, and either dome answers it, the
+     * same as the green button. Either, not one: she cannot tell the two bumps apart by sight.
+     */
+    fun showAlert(context: Context, text: String, onAck: () -> Unit) {
+        alertText = text
+        alertAck = onAck
+        main.post {
+            if (alertText == null || fallSeconds != null) return@post
+            // Anything already waiting to put the clock back would wipe this off the panel.
+            main.removeCallbacksAndMessages(null)
+            voiceBusy = false
+            showStatus(text, Tone.ALERT)
+        }
+    }
+
+    /** The reminder is gone, answered or timed out. The cover goes back to being a clock. */
+    fun clearAlert() {
+        if (alertText == null) return
+        alertText = null
+        alertAck = null
+        main.post { if (fallSeconds == null) showClock() }
+    }
+
+    /** A dome press while a reminder is up answers it. True when there was one to answer. */
+    private fun acknowledgeAlert(): Boolean {
+        val ack = alertAck ?: return false
+        alertText = null
+        alertAck = null
+        main.post {
+            ack()
+            if (fallSeconds == null) showClock()
+        }
+        return true
+    }
+
     // ---- the two domes we take ------------------------------------------------------------
 
     /**
@@ -341,6 +392,7 @@ object CoverOverlay {
             FallAlarm.cancel(context, "cover dome")
             return
         }
+        if (acknowledgeAlert()) return
 
         val spoken = StringBuilder(context.getString(R.string.cover_spoken_time, clockView?.text ?: ""))
         spoken.append(" ")
@@ -389,6 +441,7 @@ object CoverOverlay {
             FallAlarm.cancel(context, "cover dome")
             return
         }
+        if (acknowledgeAlert()) return
 
         if (voiceBusy) {
             // A second press is her way out of it. A microphone she cannot close is a trap.
@@ -581,6 +634,8 @@ object CoverOverlay {
     }
 
     private fun showClock() {
+        // A reminder outlasts every answer: the clock only comes back once she has answered it.
+        alertText?.let { showStatus(it, Tone.ALERT); return }
         content?.setBackgroundColor(Tone.CALM.background)
         statusView?.visibility = View.GONE
         clockView?.visibility = View.VISIBLE

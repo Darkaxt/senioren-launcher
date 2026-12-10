@@ -552,7 +552,7 @@
     <string name="sms_reply_volume_error">❌ Error de volumen</string>
     <string name="sms_reply_message_usage">❌ #BERICHT [Texto]</string>
     <string name="sms_reply_message_sent">✅ Mensaje enviado</string>
-    <string name="sms_reply_ping_label">¿TODO BIEN? PULSE ENTENDIDO.</string>
+    <string name="sms_reply_ping_label">¿Todo bien?</string>
     <string name="sms_reply_ping_title">CONTROL DE BIENESTAR</string>
     <string name="sms_reply_ping_started">✅ Control iniciado</string>
     <string name="sms_reply_socket_started">✅ Conectando con el servidor</string>
@@ -617,6 +617,8 @@
     <string name="alarm_trigger_tts_remote">Mensaje de la familia: %1$s</string>
     <string name="alarm_trigger_tts_med">Hora de sus medicinas. %1$s</string>
     <string name="alarm_trigger_tts_agenda">Recordatorio. %1$s</string>
+    <string name="alarm_trigger_tts_confirm">Pulse un botón cuando lo haya oído.</string>
+    <string name="alarm_trigger_tts_ok">De acuerdo.</string>
     <string name="alarm_trigger_tts_morning">Buenos días. Es hora de: %1$s</string>
     <string name="alarm_trigger_header_remote">📩 MENSAJE</string>
     <string name="alarm_trigger_header_med">💊 MEDICINAS</string>

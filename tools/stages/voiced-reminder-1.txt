@@ -1,0 +1,3 @@
+voiced-reminder
+REQ reminders spoken in Spanish not a ringtone; reminder shown and answered on the shut cover; reminder time on one line
+AlarmTriggerScreen ringtone and nl-NL TTS replaced by Speaker loop with confirm prompt; CoverOverlay ALERT tone with showAlert clearAlert and either dome acknowledging; time 88dp single line and lineHeights; ping label shortened
