@@ -1,0 +1,3 @@
+migration-bridge
+REL-MIG
+Release build made debuggable only when -PmigrationDebuggable is passed, for a one-off run-as data copy from the debug package; real release installed over it afterwards

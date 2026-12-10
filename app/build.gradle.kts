@@ -58,6 +58,11 @@ android {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (releaseKeystore != null && releasePassword != null) signingConfig = signingConfigs.getByName("release")
+            // A one-off bridge for moving a phone from the debug package to this one: the same
+            // package and key, but debuggable, so run-as can copy the debug build's data in. The
+            // real release is installed over it straight afterwards, keeping that data.
+            //   :app:assembleRelease -PmigrationDebuggable
+            isDebuggable = project.hasProperty("migrationDebuggable")
         }
     }
 
