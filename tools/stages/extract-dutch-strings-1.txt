@@ -1,0 +1,3 @@
+cover-and-voice-i18n-nl
+R1,R2,R3
+Fork branch cover-and-voice. R1 all remaining user-visible hardcoded Dutch strings across app/src/main/java are extracted to string resources in values/strings.xml (Spain-Spanish) and values-nl/strings.xml (original Dutch) across 26 Kotlin files, bringing both locales from 378 to 736 entries with identical key sets and no raw apostrophes. R2 developer-facing Log calls, exception messages, SMS command keywords, legacyStatusReply and dead demo data were left untouched. R3 docs/FORK_FINDINGS.md documents the extraction and remaining locale-pinned TTS/date calls. Compilation and resource merging are verified by :app:assembleDebug.

@@ -1,0 +1,3 @@
+church-zone
+R8,R9
+The phone now takes itself off ringing in church. Her sons mark the circle once, by coordinates or with the phone standing in it, and every quarter of an hour the launcher compares the position it already has against that circle: inside it drops to vibration through the volume guard, outside it rings again. It decides nothing from a fix older than twenty minutes, gives the ring back by itself after three hours whatever it has seen, and never undoes a silence a caregiver set on purpose. The dome windows are also fifty pixels wider, as much as they can be without reaching emporia's reject glyph.

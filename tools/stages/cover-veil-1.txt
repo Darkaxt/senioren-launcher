@@ -1,0 +1,3 @@
+cover-veil
+R1
+With the cover shut the launcher now paints nothing but black behind the overlay, as a veil over the still-composed UI, so no part of its bright tile grid can come through the dome apertures around our dome masks. The masks were sized against emporias small torch and camera buttons and cannot contain a full-screen grid.

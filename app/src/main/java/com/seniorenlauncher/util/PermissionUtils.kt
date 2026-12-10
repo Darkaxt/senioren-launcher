@@ -40,6 +40,19 @@ object PermissionUtils {
         }
     }
 
+    /** What the fall detector needs before its foreground service will even stay up. */
+    fun hasFallDetectionPermissions(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) !=
+            PackageManager.PERMISSION_GRANTED
+        ) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.FOREGROUND_SERVICE_HEALTH) !=
+            PackageManager.PERMISSION_GRANTED
+        ) return false
+        return true
+    }
+
     fun getRequiredSosPermissions(): List<String> {
         val perms = mutableListOf(
             Manifest.permission.ACCESS_FINE_LOCATION,

@@ -89,6 +89,10 @@ dependencies {
     implementation(libs.androidx.media3.ui)
 
     testImplementation("junit:junit:4.13.2")
+    // The real org.json, because the one in android.jar is a stub that throws in a unit test.
+    // RemoteMessages is the wire format three codebases have to agree on -- this launcher, the
+    // caregivers' app and the relay -- so it is the last thing that should go untested.
+    testImplementation("org.json:json:20240303")
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
 

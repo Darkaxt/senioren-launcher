@@ -25,8 +25,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.seniorenlauncher.R
+import com.seniorenlauncher.service.FallAlarm
 import com.seniorenlauncher.util.PermissionUtils
-import kotlinx.coroutines.delay
 
 import androidx.compose.ui.tooling.preview.Preview
 import com.seniorenlauncher.ui.theme.SeniorenLauncherTheme
@@ -37,7 +37,10 @@ fun FallDetectionDialog(
     onCancel: () -> Unit
 ) {
     val context = LocalContext.current
-    var timeLeft by remember { mutableIntStateOf(30) }
+    // The clock belongs to FallAlarm, not to this dialog. It has to keep running while the cover is
+    // shut and this dialog is behind emporia's cover activity, and it must be the same clock she
+    // sees on the cover overlay -- two countdowns would disagree and only one of them would send.
+    val timeLeft by FallAlarm.secondsLeft.collectAsState()
     var hasPermission by remember { mutableStateOf(PermissionUtils.hasSosPermissions(context)) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -56,14 +59,6 @@ fun FallDetectionDialog(
             }
         )
         return
-    }
-
-    LaunchedEffect(Unit) {
-        while (timeLeft > 0) {
-            delay(1000)
-            timeLeft--
-        }
-        onConfirm()
     }
 
     Dialog(
@@ -107,7 +102,7 @@ fun FallDetectionDialog(
                 )
 
                 Text(
-                    "$timeLeft",
+                    "${timeLeft ?: 0}",
                     fontSize = 100.sp,
                     fontWeight = FontWeight.Black,
                     color = Color.White

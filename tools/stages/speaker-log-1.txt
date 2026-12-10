@@ -1,0 +1,3 @@
+cover-speaker-log
+R1
+The phone speaks to someone who cannot report back what she heard, so every sentence it says is now written to the log. The wrong-direction announcement and the stripped-accent mispronunciation were both found by ear; neither was visible in any diagnostic.

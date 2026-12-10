@@ -92,6 +92,11 @@ object Speaker {
      */
     fun say(text: String, interrupt: Boolean = true, onDone: (() -> Unit)? = null) {
         if (text.isBlank()) return
+        // Written down because the person this phone speaks to cannot report back what it said. A
+        // wrong sentence -- an outgoing call announced as "te ha llamado", a word mispronounced
+        // because its accents were stripped for the cover window -- is otherwise only findable by
+        // standing next to her and listening, which is a slow way to find a bug in another country.
+        Log.i(TAG, "saying: $text")
         val utterance = Utterance(text, interrupt, onDone)
         if (!ready) {
             // Spoken as soon as the engine reports in. Only the most recent few matter.

@@ -1,0 +1,3 @@
+cover-dome-mask
+R1,R2
+Each dome window now blacks out emporia's whole button rather than only its glyph. Measured on the handset: emporia's torch button is a filled circle 190 pixels tall and our mask was 106, so two blue arcs showed above and below the speaker dome, which is what the owner asked about. Whatever is not masked is also still pressable by her, which is how the torch came on. The relay command path compiles against the SMS dispatcher it shares.

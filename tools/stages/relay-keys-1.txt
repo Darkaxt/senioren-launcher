@@ -1,0 +1,3 @@
+cover-relay-keys
+R1
+The launcher reads the relay address and token from the two managed-configuration keys the device owner actually writes, relay_url and relay_token, rather than the names its own preferences use. Without this the adoption is silent and the phone never learns where the relay is.

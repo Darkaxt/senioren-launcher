@@ -485,7 +485,8 @@
     <string name="sms_reply_bt_on">✅ Bluetooth ACTIVADO</string>
     <string name="sms_reply_bt_off">✅ Bluetooth DESACTIVADO</string>
     <string name="sms_reply_bt_error">❌ Error de Bluetooth</string>
-    <string name="sms_reply_silent_usage">❌ Uso: #STIL AAN/UIT</string>
+    <string name="sms_reply_silent_usage">❌ Uso: #STIL AAN, #STIL TRIL o #STIL UIT</string>
+    <string name="sms_reply_silent_vibrate">✅ Solo vibración (misa)</string>
     <string name="sms_reply_silent_on">✅ Modo silencio ACTIVADO</string>
     <string name="sms_reply_silent_off">✅ Modo silencio DESACTIVADO</string>
     <string name="sms_reply_silent_denied">❌ Android rechazó el cambio de modo silencio</string>
@@ -554,6 +555,8 @@
     <string name="sms_reply_ping_label">¿TODO BIEN? PULSE ENTENDIDO.</string>
     <string name="sms_reply_ping_title">CONTROL DE BIENESTAR</string>
     <string name="sms_reply_ping_started">✅ Control iniciado</string>
+    <string name="sms_reply_socket_started">✅ Conectando con el servidor</string>
+    <string name="sms_reply_socket_unconfigured">⚠️ Este teléfono no tiene servidor configurado</string>
     <string name="sms_reply_lock_usage">❌ Uso: #SLOT AAN/UIT</string>
     <string name="sms_reply_lock_on">✅ Ajustes BLOQUEADOS</string>
     <string name="sms_reply_lock_off">✅ Ajustes DESBLOQUEADOS</string>
@@ -799,10 +802,22 @@
     <string name="launcher_error_bluetooth">No se pueden abrir los ajustes de Bluetooth</string>
     <string name="update_download_title">Actualización de seguridad de Senioren Launcher</string>
     <string name="update_download_desc">Nueva versión segura %1$s</string>
-    <string name="cover_missed_from">Perdida: %1$s</string>
+    <string name="cover_missed_from">PERDIDA %1$s %2$s</string>
     <string name="cover_spoken_time">Son las %1$s.</string>
-    <string name="cover_spoken_missed">Tienes una llamada perdida de %1$s.</string>
-    <string name="cover_spoken_called">Te ha llamado %1$s.</string>
+    <string name="cover_spoken_no_missed">No tienes ninguna llamada perdida.</string>
+    <string name="cover_spoken_missed_one">%1$s te ha llamado %2$s.</string>
+    <string name="cover_spoken_missed_many">Tienes %1$d llamadas perdidas. La ultima de %2$s, %3$s.</string>
+    <string name="cover_ago_moment">hace un momento</string>
+    <string name="cover_ago_minute">hace un minuto</string>
+    <string name="cover_ago_minutes">hace %1$d minutos</string>
+    <string name="cover_ago_hour">hace una hora</string>
+    <string name="cover_ago_hours">hace %1$d horas</string>
+    <string name="cover_ago_day">ayer</string>
+    <string name="cover_ago_days">hace %1$d dias</string>
+    <string name="cover_ago_short_moment">AHORA</string>
+    <string name="cover_ago_short_minutes">HACE %1$d MIN</string>
+    <string name="cover_ago_short_hours">HACE %1$d H</string>
+    <string name="cover_ago_short_days">HACE %1$d D</string>
     <!-- The microphone dome. Shown strings are upper case because they are read through the
          cover window at severe low vision; spoken strings are ordinary sentences. -->
     <string name="cover_voice_prompt">DIME</string>
@@ -822,4 +837,23 @@
     <string name="cover_voice_call_failed_spoken">No he podido llamar.</string>
     <string name="incall_announce">Te llama %1$s.</string>
     <string name="incall_announce_unknown">Te llaman.</string>
+
+    <!-- A detected fall: the countdown she can call off, said and shown. -->
+    <string name="cover_fall_countdown">¿SE HA CAÍDO?
+%1$d
+TOQUE</string>
+    <string name="fall_spoken_opening">Parece que se ha caído. Si está bien, toque uno de los dos botones del estuche.</string>
+    <string name="fall_spoken_seconds">Faltan %1$d segundos.</string>
+    <string name="fall_spoken_sending">Aviso a sus hijos por mensaje.</string>
+    <string name="fall_spoken_cancelled">De acuerdo. No aviso a nadie.</string>
+    <string name="sms_reply_church_usage">Uso: #KERK HIER, #KERK 40.4168,-3.7038 150 o #KERK UIT</string>
+    <string name="sms_reply_church_off">✅ Ya no hay zona de silencio</string>
+    <string name="sms_reply_church_set">✅ En la iglesia (%1$d m) el teléfono solo vibrará</string>
+    <string name="sms_reply_church_no_fix">⚠️ El teléfono no sabe dónde está ahora mismo</string>
+    <string name="sms_reply_fall_on">✅ Aviso de caída activado</string>
+    <string name="sms_reply_fall_off">✅ Aviso de caída desactivado</string>
+    <string name="sms_reply_fall_seconds">✅ Aviso de caída: %1$d segundos para anular</string>
+    <string name="sms_reply_fall_no_perm">⚠️ El aviso de caída necesita permiso de actividad física en el teléfono</string>
+    <string name="sms_reply_fall_error">⚠️ El aviso de caída no se ha podido activar</string>
+    <string name="sms_reply_fall_usage">Uso: #VAL AAN, #VAL UIT o #VAL [10-300]</string>
 </resources>

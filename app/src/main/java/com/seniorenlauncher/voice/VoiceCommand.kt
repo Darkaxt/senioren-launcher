@@ -96,7 +96,7 @@ object VoiceCommandParser {
 
         if (spokenName == contactName) return 5
         // All of the saved name is in what she said, or all of what she said is in the saved name:
-        // "luis alberto" against "Luis Alberto Soler", and "luis" against "Luis Alberto".
+        // "luis alberto" against "Luis Alberto Munoz", and "luis" against "Luis Alberto".
         if (nameWords.all { it in spokenWords }) return 4
         if (spokenWords.all { it in nameWords }) return 3
         // A shared first name. Not the same thing as a shared word anywhere, which would match two

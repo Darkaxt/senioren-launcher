@@ -74,9 +74,9 @@ class CoverDomeGlyph(
 
     override fun onDraw(canvas: Canvas) {
         val cx = width / 2f
-        // The window is taller than the aperture by the drop, so that its top edge can stay over
-        // emporia's own glyph while ours sits lower; half the drop moves the centre accordingly.
-        val cy = height / 2f + dropPx / 2f
+        // The window is a mask over emporia's whole button and is centred on the dome, so the
+        // aperture's centre is the window's centre and the drop moves the glyph down from there.
+        val cy = height / 2f + dropPx
         // Sized so the glyph always fits the aperture whole, but taken as close to its height as
         // the shapes allow: the aperture is small and anything smaller than it is wasted.
         val r = minOf(width * 0.5f, apertureHeight * 0.46f)

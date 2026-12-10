@@ -1,0 +1,3 @@
+cover-remote-channel
+R1,R2,R3
+The phone reaches the relay and never holds it open. A caregiver rings a doorbell by text, the phone wakes, connects, does the work and hangs up; failing that the quarter-hourly poll brings it round anyway, and failing everything SMS still works on its own. The relay address and its token arrive once through managed configuration, which only the device owner can write, and cannot be written a second time. The wire format is pinned by tests because three codebases have to agree on it.

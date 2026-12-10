@@ -62,26 +62,54 @@ object CoverOverlay {
 
     private const val TOP_DOME_CY = 824
     private const val BOTTOM_DOME_CY = 1014
-    private const val DOME_W = 220
+    /**
+     * How wide the two dome windows are.
+     *
+     * Widened from 220 after the owner pressed a dome through the shut cover and the press missed
+     * the window, reached the launcher behind it and was read as the cover having been opened. 250
+     * is as wide as it can go: it leaves two pixels between its right edge and emporia's reject
+     * glyph at x 487, which she needs to see and press while the phone is ringing.
+     *
+     * The widening is margin, not the fix. A touch landing anywhere on the glass during a fall
+     * countdown calls the alarm off, because no width measured here can be trusted against her
+     * hands.
+     */
+    private const val DOME_W = 250
 
     /**
-     * Each dome window has to cover emporia's own glyph completely, or its torch bulb peeps out
-     * around ours. Measured on the handset: the bulb spans y 780..867 and the camera y 986..1041,
-     * while the answer and reject handsets live between y 876 and y 961. These heights sit inside
-     * that gap, so nothing of ours is ever drawn over the two icons she needs to see while it
-     * rings.
+     * How much of emporia's screen each dome window blacks out.
+     *
+     * This is not the dome aperture; it is the whole of emporia's own button. Its glyph is only
+     * about ninety pixels tall, but it sits on a filled circle 190 pixels tall, and masking the
+     * glyph alone left two blue arcs showing above and below ours -- which is what the owner saw
+     * and asked about. Measured on the handset: emporia's torch button spans x 278..441, y 729..918
+     * and its camera button the same width about y 919..1109.
+     *
+     * 190 is also exactly the distance between the two dome centres, so the two masks meet without
+     * overlapping and nothing of emporia's is left between them. The width stays at [DOME_W], which
+     * already clears both circles and still leaves emporia's answer glyph (x 179..200) and its
+     * reject glyph (x 487..572) untouched, because she needs to see those while it rings.
+     *
+     * The second reason for the larger mask is touch, not paint: whatever is not covered is
+     * emporia's button and is pressable. That is how the torch came on in the first place.
      */
-    private const val TOP_DOME_H = 96      // aperture y 776..872, window y 776..882
-    private const val BOTTOM_DOME_H = 84   // aperture y 972..1056, window y 972..1066
+    private const val DOME_MASK_H = 190
+
+    /**
+     * The dome apertures themselves -- what the moulded plastic actually lets through, and so the
+     * only thing the glyph may be sized from. Measured on the handset: aperture y 776..872 above
+     * and y 972..1056 below.
+     */
+    private const val TOP_DOME_H = 96
+    private const val BOTTOM_DOME_H = 84
 
     /**
      * How far below the dome centre the glyph is drawn. The centres were taken from emporia's own
      * hit targets, but seen through the moulded plastic the glyphs sat high in the aperture; the
      * owner asked for about ten pixels.
      *
-     * The window grows downwards by this much rather than moving: dropping the whole window left
-     * the top six pixels of emporia's bulb showing above ours, measured on the handset. So the top
-     * edge stays where it covers emporia's glyph and only what we paint moves.
+     * Only what we paint moves. The window itself is pinned to emporia's button and may not budge,
+     * or the thing it is there to cover comes back out from under one of its edges.
      */
     private const val DOME_DROP = 10
 
@@ -92,7 +120,7 @@ object CoverOverlay {
     private var callerView: TextView? = null
     private var statusView: TextView? = null
     private var tickReceiver: BroadcastReceiver? = null
-    private var lastCall: LastCall? = null
+    private var missed: Missed? = null
     private var contacts: List<QuickContact> = emptyList()
     private var voiceBusy = false
     private val main = Handler(Looper.getMainLooper())
@@ -128,8 +156,6 @@ object CoverOverlay {
 
     val isShowing: Boolean get() = content != null
 
-    data class LastCall(val who: String, val whenMillis: Long, val missed: Boolean)
-
     fun show(context: Context) {
         if (isShowing) return
         val app = context.applicationContext
@@ -138,9 +164,9 @@ object CoverOverlay {
         try {
             content = buildContent(app).also { wm.addView(it, contentParams()) }
             topDome = buildDome(app, CoverDomeGlyph.Kind.SPEAKER, TOP_DOME_H) { onTopDome(app) }
-                .also { wm.addView(it, domeParams(TOP_DOME_CY, TOP_DOME_H)) }
+                .also { wm.addView(it, domeParams(TOP_DOME_CY)) }
             bottomDome = buildDome(app, CoverDomeGlyph.Kind.MICROPHONE, BOTTOM_DOME_H) { onBottomDome(app) }
-                .also { wm.addView(it, domeParams(BOTTOM_DOME_CY, BOTTOM_DOME_H)) }
+                .also { wm.addView(it, domeParams(BOTTOM_DOME_CY)) }
         } catch (e: Exception) {
             // A refused overlay must not take the launcher down with it; emporia's cover screen
             // is still there underneath, so she is never left with a blank cover.
@@ -209,19 +235,46 @@ object CoverOverlay {
 
     private fun refresh(context: Context) {
         clockView?.text = SimpleDateFormat("HH:mm", Locale("es", "ES")).format(Date())
-        val call = lastCall
-        callerView?.text = when {
-            call == null -> ""
-            call.missed -> context.getString(R.string.cover_missed_from, call.who)
-            else -> call.who
-        }
-        callerView?.setTextColor(if (call?.missed == true) Color.parseColor("#FF6B6B") else Color.WHITE)
+        val call = missed
+        // Shown only when there is one. A line reading "no missed calls" would sit under her clock
+        // all day telling her nothing, on a window with room for about three words.
+        callerView?.text =
+            if (call == null) {
+                ""
+            } else {
+                context.getString(R.string.cover_missed_from, ContactNames.shown(call.who), shownAgo(context, call))
+            }
+        callerView?.setTextColor(Color.parseColor("#FF6B6B"))
     }
 
     /** Called from a background thread; the views are updated on the next tick or show. */
-    fun setLastCall(call: LastCall?) {
-        lastCall = call
+    fun setMissed(call: Missed?) {
+        missed = call
     }
+
+    /** "hace 23 minutos", for the sentence the dome speaks. */
+    private fun spokenAgo(context: Context, call: Missed): String =
+        when (val ago = agoOf(System.currentTimeMillis() - call.whenMillis)) {
+            is Ago.Moment -> context.getString(R.string.cover_ago_moment)
+            is Ago.Minutes ->
+                if (ago.n == 1) context.getString(R.string.cover_ago_minute)
+                else context.getString(R.string.cover_ago_minutes, ago.n)
+            is Ago.Hours ->
+                if (ago.n == 1) context.getString(R.string.cover_ago_hour)
+                else context.getString(R.string.cover_ago_hours, ago.n)
+            is Ago.Days ->
+                if (ago.n == 1) context.getString(R.string.cover_ago_day)
+                else context.getString(R.string.cover_ago_days, ago.n)
+        }
+
+    /** "HACE 23 MIN", for the three words that fit in the cover window. */
+    private fun shownAgo(context: Context, call: Missed): String =
+        when (val ago = agoOf(System.currentTimeMillis() - call.whenMillis)) {
+            is Ago.Moment -> context.getString(R.string.cover_ago_short_moment)
+            is Ago.Minutes -> context.getString(R.string.cover_ago_short_minutes, ago.n)
+            is Ago.Hours -> context.getString(R.string.cover_ago_short_hours, ago.n)
+            is Ago.Days -> context.getString(R.string.cover_ago_short_days, ago.n)
+        }
 
     /**
      * Her contact list, read on the same background pass as the last call. Held here because a
@@ -232,19 +285,64 @@ object CoverOverlay {
         contacts = list
     }
 
+    /**
+     * The seconds left on a detected fall, or null when there is nothing to call off.
+     *
+     * Kept here as well as in [FallAlarm] because every other thing the cover shows is allowed to
+     * be replaced by the next one, and this one is not: the clock coming back over a countdown
+     * would take away the only way she has of saying she is all right.
+     */
+    @Volatile
+    private var fallSeconds: Int? = null
+
+    /** Put the countdown on the cover, in red, over whatever was there. */
+    fun showFall(context: Context, left: Int) {
+        fallSeconds = left
+        main.post {
+            // Anything already waiting to put the clock back would wipe this off the panel.
+            main.removeCallbacksAndMessages(null)
+            showStatus(context.getString(R.string.cover_fall_countdown, left), Tone.FAILED)
+        }
+    }
+
+    /** She called it off, or it has run out. Either way the cover goes back to being a clock. */
+    fun clearFall() {
+        if (fallSeconds == null) return
+        fallSeconds = null
+        main.post { showClock() }
+    }
+
     // ---- the two domes we take ------------------------------------------------------------
 
+    /**
+     * The speaker dome: the hour, and then whether anybody has tried to reach her.
+     *
+     * The second half is always said, including when the answer is no. Silence would be ambiguous
+     * -- she cannot tell a phone with nothing to report from a phone that did not hear the press --
+     * and the owner asked for the explicit "no tienes ninguna llamada perdida".
+     */
     private fun onTopDome(context: Context) {
-        val spoken = StringBuilder(context.getString(R.string.cover_spoken_time, clockView?.text ?: ""))
-        lastCall?.let { call ->
-            spoken.append(" ")
-            spoken.append(
-                context.getString(
-                    if (call.missed) R.string.cover_spoken_missed else R.string.cover_spoken_called,
-                    call.who
-                )
-            )
+        if (fallSeconds != null) {
+            // Either dome, not one of them. She has severe low vision and has just
+            // fallen, or thinks she has; a wrong guess between two bumps she cannot see must not
+            // be what sends her sons a message.
+            FallAlarm.cancel(context, "cover dome")
+            return
         }
+
+        val spoken = StringBuilder(context.getString(R.string.cover_spoken_time, clockView?.text ?: ""))
+        spoken.append(" ")
+        val call = missed
+        spoken.append(
+            when {
+                call == null -> context.getString(R.string.cover_spoken_no_missed)
+                call.count == 1 ->
+                    context.getString(R.string.cover_spoken_missed_one, call.who, spokenAgo(context, call))
+                else -> context.getString(
+                    R.string.cover_spoken_missed_many, call.count, call.who, spokenAgo(context, call)
+                )
+            }
+        )
         Speaker.say(spoken.toString())
     }
 
@@ -258,6 +356,14 @@ object CoverOverlay {
      * poorly, so neither channel can be relied on alone.
      */
     private fun onBottomDome(context: Context) {
+        if (fallSeconds != null) {
+            // Either dome, not one of them. She has severe low vision and has just
+            // fallen, or thinks she has; a wrong guess between two bumps she cannot see must not
+            // be what sends her sons a message.
+            FallAlarm.cancel(context, "cover dome")
+            return
+        }
+
         if (voiceBusy) {
             // A second press is her way out of it. A microphone she cannot close is a trap.
             stopVoice(context)
@@ -333,7 +439,7 @@ object CoverOverlay {
 
             is VoiceCommand.Call -> {
                 val who = command.contact.name
-                showStatus(context.getString(R.string.cover_voice_calling, who), Tone.WORKING)
+                showStatus(context.getString(R.string.cover_voice_calling, ContactNames.shown(who)), Tone.WORKING)
                 // Said before dialling, not after: the call screen takes the cover over, and this
                 // sentence is her only confirmation that it understood the right name.
                 Speaker.say(context.getString(R.string.cover_voice_calling_spoken, who)) {
@@ -353,7 +459,7 @@ object CoverOverlay {
                 R.string.cover_voice_which_one,
                 R.string.cover_voice_which_one_spoken,
                 Tone.LISTENING,
-                command.contacts.joinToString(", ") { it.name }
+                name = command.contacts.joinToString(", ") { it.name },
             )
 
             is VoiceCommand.Unknown -> answer(
@@ -400,10 +506,21 @@ object CoverOverlay {
      * comes out wrong, because a Spanish engine handed OIDO with no accent stresses the diphthong
      * and says something that is not the word. Everything spoken goes through its own sentence.
      */
-    private fun answer(context: Context, shown: Int, spoken: Int, tone: Tone, vararg args: Any) {
+    /**
+     * Show one sentence and say another.
+     *
+     * [name] is the only thing either sentence ever carries, and it is carried twice over: the
+     * written line gets it without its accents, because the cover window is three words wide and
+     * she has severe low vision, while the spoken line gets it as actually spelled, because
+     * the speech engine says "Luis" for a name written Luis.
+     */
+    private fun answer(context: Context, shown: Int, spoken: Int, tone: Tone, name: String? = null) {
         voiceBusy = false
-        showStatus(context.getString(shown, *args), tone)
-        Speaker.say(context.getString(spoken, *args))
+        showStatus(
+            if (name == null) context.getString(shown) else context.getString(shown, ContactNames.shown(name)),
+            tone,
+        )
+        Speaker.say(if (name == null) context.getString(spoken) else context.getString(spoken, name))
         main.postDelayed({ showClock() }, ANSWER_LINGER_MS)
     }
 
@@ -433,12 +550,12 @@ object CoverOverlay {
         y = 0
     }
 
-    private fun domeParams(centreY: Int, domeHeight: Int) = baseParams().apply {
+    private fun domeParams(centreY: Int) = baseParams().apply {
         width = DOME_W
-        height = domeHeight + DOME_DROP
+        height = DOME_MASK_H
         gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
         x = 0
-        y = centreY - domeHeight / 2
+        y = centreY - DOME_MASK_H / 2
     }
 
     private fun baseParams() = WindowManager.LayoutParams().apply {
@@ -484,25 +601,34 @@ object CoverOverlay {
     // ---- the last call --------------------------------------------------------------------
 
     /**
-     * The most recent call, named rather than numbered. The call log's cached name is often empty
-     * on a phone whose address book she never edits, so fall back to the caregiver's own contact
-     * list, which is the one that actually has the family in it.
+     * Missed calls from the last day, newest first, named rather than numbered.
+     *
+     * Narrowed to [CallLog.Calls.MISSED_TYPE] in the query itself rather than filtered afterwards,
+     * because the bug this replaces was exactly a direction nobody checked: taking the newest row
+     * and assuming it was incoming announced her own outgoing calls back to her as received ones.
+     *
+     * The window is a day. Beyond that the sons have long since followed up, and a week-old missed
+     * call repeated at every press of the dome is noise she cannot turn off.
+     *
+     * The call log's cached name is often empty on a phone whose address book she never edits, so
+     * fall back to the caregiver's own contact list, which is the one that has the family in it.
      */
     @SuppressLint("Range")
-    suspend fun loadLastCall(context: Context): LastCall? {
+    suspend fun loadMissedCalls(context: Context): Missed? {
         return try {
+            val since = System.currentTimeMillis() - MISSED_WINDOW_MS
             context.contentResolver.query(
                 CallLog.Calls.CONTENT_URI,
-                arrayOf(CallLog.Calls.CACHED_NAME, CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE),
-                null, null, "${CallLog.Calls.DATE} DESC LIMIT 1"
+                arrayOf(CallLog.Calls.CACHED_NAME, CallLog.Calls.NUMBER, CallLog.Calls.DATE),
+                "${CallLog.Calls.TYPE} = ? AND ${CallLog.Calls.DATE} >= ?",
+                arrayOf(CallLog.Calls.MISSED_TYPE.toString(), since.toString()),
+                "${CallLog.Calls.DATE} DESC"
             )?.use { c ->
                 if (!c.moveToFirst()) return null
                 val cached = c.getString(0)
                 val number = c.getString(1) ?: ""
-                val type = c.getInt(2)
-                val date = c.getLong(3)
                 val who = cached?.takeIf { it.isNotBlank() } ?: ContactNames.forNumber(number) ?: number
-                LastCall(who, date, type == CallLog.Calls.MISSED_TYPE)
+                Missed(count = c.count, who = who, whenMillis = c.getLong(2))
             }
         } catch (e: Exception) {
             Log.w(TAG, "could not read the call log: ${e.javaClass.simpleName}")

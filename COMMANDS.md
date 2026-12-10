@@ -13,6 +13,9 @@ Crucial for the senior's safety and immediate assistance.
 |:---|:---|:---|
 | **`#WAAR`** | Sends back a Google Maps link with the current GPS location. | Use this if the senior is lost or the phone is missing. |
 | **`#SOS_NU`** | Directly starts the full emergency procedure (SMS + a call attempt to the first SOS contact). | Acute emergency where the senior cannot press the button. |
+| **`#KERK HIER`** / **`#KERK <lat>,<lon> [m]`** / **`#KERK UIT`** | Marks the church. Inside that circle the phone drops to vibration by itself and starts ringing again when it leaves, checked every fifteen minutes from the position it already has. `HIER` uses where the phone is standing now; the radius defaults to 150 m. | She cannot turn the ringer down any more, and nobody is going to send a text from a pew. The ring comes back on its own after three hours whatever happens. |
+| **`#STIL TRIL`** | Puts the phone on vibration only, for church. `#STIL AAN` is full silence and `#STIL UIT` brings the ring back. | The phone holds whatever volume you set and puts it back if she moves it, so this command is the only way it goes quiet. A detected fall still sounds through all of it. |
+| **`#VAL AAN` / `#VAL UIT` / `#VAL [10-300]`** | Turns fall detection on or off, or sets how many seconds she gets to call off a detected fall before the warning SMS goes out (default 30). *Example: `#VAL 45`* | If the phone warns too easily or she needs longer to reach a button. A detected fall only ever sends a message; it never rings anybody. |
 | **`#PING`** | Shows a large "ARE YOU OKAY?" button on the screen. | For a quick wellness check without disturbing them with a call. |
 | **`#BEL_TERUG`** | Makes the senior's phone call your number immediately. | If the senior doesn't know how to call or is in panic. |
 | **`#SPEAKER`** | Forces the loudspeaker ON for the next incoming call. | If the senior has trouble hearing the phone or holding it. |

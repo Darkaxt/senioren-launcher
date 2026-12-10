@@ -35,16 +35,6 @@ object CoverState {
     private val _closed = MutableStateFlow(false)
     val closed: StateFlow<Boolean> = _closed
 
-    /**
-     * Whether the cover itself has told us anything since this process started, as opposed to us
-     * having read back what it was doing last time.
-     *
-     * This is what separates a state worth trusting from a guess, and the guess is the only one
-     * [correctRememberedOpen] is allowed to overrule.
-     */
-    @Volatile
-    private var observed = false
-
     /** True once either broadcast has ever been seen, so we know whether they reach us at all. */
     @Volatile
     var broadcastsObserved = false
@@ -56,7 +46,6 @@ object CoverState {
     private var prefs: android.content.SharedPreferences? = null
 
     fun setClosed(closed: Boolean, source: String) {
-        observed = true
         if (_closed.value == closed) return
         Log.i(TAG, "cover ${if (closed) "CLOSED" else "OPENED"} (via $source)")
         _closed.value = closed
@@ -74,8 +63,8 @@ object CoverState {
      *
      * Remembering the last state gets both ordinary cases right, because the cover is rarely moved
      * while the phone is off. If it is moved, the error is corrected the next time the cover
-     * actually moves, and a wrong "closed" is corrected sooner than that: MainActivity cannot be in
-     * front while the cover is shut, so its resuming says the cover is open.
+     * actually moves, and a wrong "closed" is corrected sooner than that: a finger cannot reach the
+     * launcher through a shut cover, so her touching it says the cover is open.
      */
     fun restore(context: Context) {
         val store = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -88,18 +77,25 @@ object CoverState {
     }
 
     /**
-     * Take back a remembered "closed" because the launcher is on screen, which the cover being shut
-     * would not allow: emporia's own cover activity is in front then, which is the whole reason the
-     * overlay exists.
+     * Someone touched the launcher, so the cover is open.
      *
-     * Only ever applied to a remembered state. Once the cover has actually said something, the
-     * launcher being resumed proves nothing about it -- an alarm, a message or the SOS screen can
-     * all bring the launcher forward with the cover still shut, and treating that as the cover
-     * being opened took her readable cover screen away and gave emporia's clock, torch and camera
-     * back, which is exactly the fault this whole mechanism exists to prevent.
+     * A finger cannot reach the launcher through a shut cover. The cover window and the two domes
+     * sit above it and take every touch that can physically land, and the rest of the panel is
+     * under the moulded plastic. So unlike being resumed -- which an alarm, a message, the SOS
+     * screen or an `am start` over adb can all cause with the cover still shut, and which cost the
+     * owner his cover screen once -- a touch is the cover's own word in all but name.
+     *
+     * A touch and not a keypress. The hall switch reaches this activity as an F5 key as well as a
+     * broadcast, so anything that counts key events as interaction hears the cover shutting and
+     * calls it a finger.
+     *
+     * It overrules even an observed "closed" on purpose. Since the launcher paints a black veil
+     * while the cover is shut, the cost of believing a stale "closed" is a dark panel she cannot
+     * get out of, and the only thing that could put her there is a cover opening whose broadcast
+     * never reached us. Her touch has to be enough to undo that.
      */
-    fun correctRememberedOpen(source: String) {
-        if (observed) return
+    fun correctOpenOnTouch(source: String) {
+        if (!_closed.value) return
         setClosed(false, source)
     }
 

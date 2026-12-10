@@ -46,7 +46,7 @@ class SettingsViewModel : ViewModel() {
             val context = LauncherApp.instance.applicationContext
             val intent = Intent(context, FallDetectionService::class.java)
             if (newValue) {
-                if (hasFallDetectionPermissions(context)) {
+                if (com.seniorenlauncher.util.PermissionUtils.hasFallDetectionPermissions(context)) {
                     try {
                         context.startForegroundService(intent)
                     } catch (e: Exception) {
@@ -59,20 +59,6 @@ class SettingsViewModel : ViewModel() {
                 context.stopService(intent)
             }
         }
-    }
-
-    private fun hasFallDetectionPermissions(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED) {
-                return false
-            }
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            if (ContextCompat.checkSelfPermission(context, Manifest.permission.FOREGROUND_SERVICE_HEALTH) != PackageManager.PERMISSION_GRANTED) {
-                return false
-            }
-        }
-        return true
     }
 
     fun toggleScamProtection() {

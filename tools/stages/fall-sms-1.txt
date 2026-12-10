@@ -1,0 +1,3 @@
+fall-sms
+R1,R2,R3
+A detected fall now reaches her and only ever sends a message. FallAlarm owns one countdown of thirty adjustable seconds, rings the alarm stream at full volume, vibrates, says and shows the seconds, and puts them on the cover overlay where either dome calls it off; the detector waits for the phone to lie still for three seconds after the impact so a dropped phone is not a fall; SOSService takes an SMS-only extra and skips the speaker and the call chain for it; and the caregivers can turn the detector on or off and set the seconds with the new SMS command.

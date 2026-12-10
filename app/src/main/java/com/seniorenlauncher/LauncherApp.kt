@@ -9,8 +9,13 @@ import android.media.RingtoneManager
 import androidx.room.Room
 import com.seniorenlauncher.data.db.LauncherDatabase
 import com.seniorenlauncher.data.repository.SettingsRepository
+import com.seniorenlauncher.remote.RemoteConfig
+import com.seniorenlauncher.remote.RemoteWorker
 import com.seniorenlauncher.service.CoverOverlay
 import com.seniorenlauncher.service.CoverState
+import com.seniorenlauncher.service.QuietZone
+import com.seniorenlauncher.service.QuietZoneWorker
+import com.seniorenlauncher.service.VolumeGuard
 import com.seniorenlauncher.util.Speaker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -115,7 +120,7 @@ class LauncherApp : Application() {
             CoverState.closed.collect { closed ->
                 if (closed) {
                     withContext(Dispatchers.IO) {
-                        CoverOverlay.setLastCall(CoverOverlay.loadLastCall(this@LauncherApp))
+                        CoverOverlay.setMissed(CoverOverlay.loadMissedCalls(this@LauncherApp))
                         // The microphone dome needs these the instant she stops speaking.
                         CoverOverlay.setContacts(
                             runCatching { database.contactDao().getAllSync() }.getOrDefault(emptyList())
@@ -127,6 +132,21 @@ class LauncherApp : Application() {
                 }
             }
         }
+
+        // The relay. Nothing here opens a connection: it reads the address the device owner left,
+        // if this is the first launch after setup, and makes sure the quarter-hourly visit is on
+        // the books. Everything else waits for a caregiver's text or for that quarter hour.
+        // The volume keys are on the outside of the case, where her hands land. Hold whatever the
+        // caregivers set, so she cannot silence the phone without anybody knowing.
+        VolumeGuard.start(this)
+
+        // And the one exception to it: church. Cheap enough to keep on the books whether or not a
+        // zone is set, since with none set the visit reads one boolean and goes back to sleep.
+        QuietZoneWorker.schedule(this)
+        CoroutineScope(Dispatchers.IO).launch { runCatching { QuietZone.evaluate(this@LauncherApp) } }
+
+        RemoteConfig.adoptManagedConfiguration(this)
+        RemoteWorker.schedulePoll(this)
     }
 
     companion object {

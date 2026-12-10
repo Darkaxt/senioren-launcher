@@ -1,0 +1,3 @@
+quiet-coupling
+R10
+Vibration is ring volume zero, so holding the ringer at the level her sons chose dragged the phone out of vibration, which dragged the volume back to zero, for as long as anybody watched. Seen on the handset as a loop between mode and volume the moment the church zone engaged. The guard now settles the ringer mode first and leaves the ring and notification levels alone while the phone is deliberately quiet, handing them back when the ringing resumes. The levels are also remembered across a restart, because a phone restarted in church reads a ringer of zero and would otherwise hold her there for good.

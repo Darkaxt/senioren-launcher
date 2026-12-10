@@ -1,0 +1,3 @@
+cover-accented-names
+R1,R2
+A contact is stored spelled the way it is spelled, accents and all, because that is what the speech engine reads out; the accents come off again only where the name is painted somewhere she has to read it. The owner heard the phone say Luis for Luis Alberto. The other direction does not exist: an accent cannot be guessed back out of a name saved without one. Name folding for matching moves to the same place, so the relay and her contact list agree on who a caregiver is.

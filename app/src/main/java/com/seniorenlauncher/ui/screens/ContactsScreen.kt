@@ -34,6 +34,7 @@ import com.seniorenlauncher.R
 import com.seniorenlauncher.data.model.QuickContact
 import com.seniorenlauncher.ui.components.BigButton
 import com.seniorenlauncher.ui.components.ScreenHeader
+import com.seniorenlauncher.util.ContactNames
 import com.seniorenlauncher.util.WhatsAppActions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -161,7 +162,8 @@ private fun FeaturedContactPage(contact: QuickContact, modifier: Modifier = Modi
         }
 
         Text(
-            contact.name,
+            // Her screen, so without the accents: the name is stored as spelled, for the speech.
+            ContactNames.shown(contact.name),
             fontSize = 30.sp,
             fontWeight = FontWeight.W900,
             color = MaterialTheme.colorScheme.onBackground,

@@ -27,16 +27,29 @@ class SOSService : Service() {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val tag = "SOSService"
 
-    private companion object {
+    /** Set when this run must send the SMS and stop there. See [EXTRA_SMS_ONLY]. */
+    private var smsOnly = false
+
+    companion object {
+        /**
+         * Send the message and do not ring anybody.
+         *
+         * The fall detector sets it. A fall is a guess, and the owner wanted a wrong guess to cost
+         * his brother a text message rather than a phone call in the middle of the night. Her own
+         * SOS button, which is not a guess, still rings the whole chain.
+         */
+        const val EXTRA_SMS_ONLY = "sms_only"
+
         /** How long to wait for the outgoing call to reach the telecom stack at all. */
-        const val CALL_APPEAR_TIMEOUT_MS = 10_000L
+        private const val CALL_APPEAR_TIMEOUT_MS = 10_000L
         /** How long one contact may ring before the chain moves on to the next one. */
-        const val RING_TIMEOUT_MS = 35_000L
+        private const val RING_TIMEOUT_MS = 35_000L
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        smsOnly = intent?.getBooleanExtra(EXTRA_SMS_ONLY, false) == true
         val notification = NotificationCompat.Builder(this, LauncherApp.CH_SOS)
             .setContentTitle(getString(R.string.sos_notification_title))
             .setContentText(getString(R.string.sos_notification_text))
@@ -120,6 +133,11 @@ class SOSService : Service() {
             } catch (e: Exception) {
                 Log.e(tag, "SOS-sms kon niet worden verzonden: ${e.javaClass.simpleName}")
             }
+        }
+
+        if (smsOnly) {
+            Log.i(tag, "SOS sent by SMS only; not ringing anybody")
+            return
         }
 
         // 3. Speaker first, so whoever picks up is audible wherever the phone is lying.

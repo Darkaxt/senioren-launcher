@@ -1,0 +1,3 @@
+caregiver-controls
+R1,R2
+Report the fall watch and the church circle in the phone state and refresh it after every command

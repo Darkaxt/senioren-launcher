@@ -14,6 +14,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.seniorenlauncher.ui.AppNavigation
@@ -31,7 +33,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.seniorenlauncher.service.StepCounterService
 import com.seniorenlauncher.service.CoverState
+import com.seniorenlauncher.service.FallAlarm
 import android.view.KeyEvent
+import android.view.MotionEvent
 
 class MainActivity : ComponentActivity() {
     
@@ -57,13 +61,39 @@ class MainActivity : ComponentActivity() {
         if (hasFocus) hideStatusBar()
     }
 
-    override fun onResume() {
-        super.onResume()
-        // We cannot be in front with the cover shut -- emporia's cover activity is, which is the
-        // whole reason the overlay exists. So this corrects a remembered state that turned out to
-        // be wrong without waiting for the cover to be moved. It deliberately cannot overrule the
-        // cover's own word: something else can put us in front while the cover is still shut.
-        CoverState.correctRememberedOpen("launcher resumed")
+    /**
+     * A finger on the glass says the cover is open, because a finger cannot reach the launcher
+     * through a shut one: the cover window and the domes sit above us and take every touch that
+     * can physically land, and the rest of the screen is under the opaque plastic.
+     *
+     * A touch, and nothing else. It was onUserInteraction first, which was wrong in the one way
+     * that mattered: that fires for key events too, and on this device the hall switch arrives as
+     * an F5 key. So the cover closing announced itself twice, as a broadcast saying shut and 97
+     * milliseconds later as a keypress we read as a finger, and emporia's buttons came back up.
+     *
+     * Deliberately not onResume either. Being resumed proves far less than it looks: an alarm, a
+     * message, or an `am start` over adb can all bring the launcher forward with the cover shut.
+     */
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            // While a fall is being counted down, any touch at all means she is all right, and
+            // that outranks everything else this touch could mean. The owner pressed a dome
+            // through the shut cover and the press missed our dome window by a few millimetres,
+            // reached the launcher behind it, and was read as the cover having been opened --
+            // which threw the full-screen dialog up instead of calling the alarm off, so he had
+            // to open the cover to reach a button. Her hands are no steadier than his, and the
+            // only safe reading of a finger on this glass during the countdown is that somebody
+            // is operating the phone.
+            //
+            // The cover state is deliberately left alone here: the likeliest way a touch lands
+            // during a countdown is through a dome hole, with the cover still shut.
+            if (FallAlarm.isRunning) {
+                FallAlarm.cancel(this, "screen touched")
+                return true
+            }
+            CoverState.correctOpenOnTouch("launcher touched")
+        }
+        return super.dispatchTouchEvent(event)
     }
 
     /**
@@ -132,6 +162,14 @@ class MainActivity : ComponentActivity() {
             val showIncomingCall by navigateToIncomingCall
             val shouldNavToWeather by navigateToWeatherAfterAlarm
             val isFallDetected by fallDetectedTriggered
+
+            // FallAlarm owns the countdown, so it also decides when this screen is over: it closes
+            // when the clock runs out, when she presses a dome on the shut cover, or when a
+            // caregiver calls it off, none of which this activity hears about any other way.
+            val fallSeconds by FallAlarm.secondsLeft.collectAsState()
+            LaunchedEffect(fallSeconds) {
+                if (fallSeconds == null) fallDetectedTriggered.value = false
+            }
             
             val currentCall by SeniorInCallService.currentCall.collectAsState()
             
@@ -157,17 +195,30 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            // What the cover leaves uncovered is the two moulded domes, and until now the launcher
+            // itself was painting behind them: a wall of bright tiles whose edges came through the
+            // apertures around our own dome masks, which were measured against emporia's small
+            // buttons and not against a full-screen grid. Nothing we draw down there can be read
+            // through an opaque cover anyway, so with the cover shut we draw nothing at all and
+            // the only things left on the panel are the cover window and the two domes.
+            //
+            // A veil rather than a different screen on purpose: everything underneath stays
+            // composed, so an alarm that is ringing or an SOS that is running carries on. And if
+            // the cover state is ever wrong, her first touch says so and the launcher comes back.
+            val coverClosed by CoverState.closed.collectAsState()
+
             SeniorenLauncherTheme(appTheme = settings.theme) {
+              Box(Modifier.fillMaxSize()) {
                 Surface(Modifier.fillMaxSize()) {
-                    if (isFallDetected) {
+                    if (isFallDetected && fallSeconds != null) {
                         FallDetectionDialog(
                             onConfirm = {
                                 fallDetectedTriggered.value = false
-                                val intent = Intent(this@MainActivity, com.seniorenlauncher.service.SOSService::class.java)
-                                startForegroundService(intent)
+                                FallAlarm.confirmNow(this@MainActivity)
                             },
                             onCancel = {
                                 fallDetectedTriggered.value = false
+                                FallAlarm.cancel(this@MainActivity, "launcher dialog")
                             }
                         )
                     } else if (triggerLabel != null) {
@@ -226,6 +277,10 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                if (coverClosed) {
+                    Box(Modifier.fillMaxSize().background(Color.Black))
+                }
+              }
             }
         }
     }

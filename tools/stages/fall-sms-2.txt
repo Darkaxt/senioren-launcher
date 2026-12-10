@@ -1,0 +1,3 @@
+fall-sms-trigger
+R4
+A debug-only extra on the fall service lets the alarm, the countdown on the cover and the dome cancel be tried without throwing the phone on the floor, since no adb command can feed the accelerometer a fall. It is gated on BuildConfig.DEBUG and does nothing in a release build. The duplicated fall permission test moved into PermissionUtils, where the settings screen and the SMS command use the same one.

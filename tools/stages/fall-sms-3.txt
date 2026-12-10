@@ -1,0 +1,3 @@
+fall-touch-cancel
+R5
+Any touch on the glass now calls off a fall countdown. The owner pressed a dome through the shut cover, the press missed the dome window by a few millimetres and reached the launcher behind it, where it was read as the cover having been opened: the full-screen dialog came up instead of the alarm stopping, and he had to open the cover to reach a button. During a countdown a finger on the glass can only mean somebody is operating the phone, so it stops the alarm and leaves the cover state alone, since such a touch most likely came through a dome hole with the cover still shut.

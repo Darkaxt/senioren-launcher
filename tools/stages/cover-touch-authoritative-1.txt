@@ -1,0 +1,3 @@
+cover-touch-authoritative
+R1
+A touch on the launcher now says the cover is open whatever the cover last said, not only when the state was remembered. With the black veil in place, believing a stale closed state leaves her with a dark panel she cannot get out of, and the only thing that could put her there is a cover opening whose broadcast never reached us. A finger cannot reach the launcher through a shut cover, so her touch has to be enough.

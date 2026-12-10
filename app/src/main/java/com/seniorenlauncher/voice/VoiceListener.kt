@@ -60,8 +60,8 @@ object VoiceListener {
      * This is not a nicety, it is where the transcript actually comes from on this handset. The
      * on-device engine hands its words over as partial results and then, measured here, closes the
      * shot with an empty final result and reports no match: it is discarding a hypothesis it is not
-     * sure enough of. The phone would rather act on the words it did hear than tell a user with
-     * severe low vision to say it again.
+     * sure enough of. Her phone would rather act on the words it did hear than tell an older person
+     * woman with severe low vision to say it again.
      */
     private var lastPartial = ""
 

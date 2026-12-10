@@ -1,0 +1,3 @@
+cover-touch-correction
+R1
+A remembered cover-closed state is now taken back only when she actually touches the launcher, not merely when the launcher is resumed. Restarting the launcher over adb with the cover shut hid her four cover buttons and left emporia underneath, because being resumed was treated as proof the cover was open. A touch cannot arrive through a shut cover, so a touch is the honest signal.

@@ -1,0 +1,3 @@
+cover-touch-only
+R1
+Only a real finger on the glass now says the cover is open. The correction was on onUserInteraction, which fires for key events too, and on this device the hall switch arrives as an F5 key as well as a broadcast, so the cover shutting undid itself ninety-seven milliseconds later and emporia buttons came back. It is now taken in dispatchTouchEvent on ACTION_DOWN.

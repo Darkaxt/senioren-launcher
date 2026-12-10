@@ -18,6 +18,13 @@ data class AppSettings(
     val settingsLocked: Boolean = false,
     val pinCode: String? = "1234",
     val fallDetectionEnabled: Boolean = false,
+    /**
+     * How long she has to call off a detected fall before her sons are told.
+     *
+     * Adjustable from the caregiver app, because nobody can know in advance how often this
+     * phone will think a handbag hitting a chair is a fall. Thirty seconds to start with.
+     */
+    val fallCountdownSeconds: Int = 30,
     val batteryAlertEnabled: Boolean = true,
     val chargingReminderEnabled: Boolean = true,
     val scamProtectionEnabled: Boolean = false,

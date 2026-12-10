@@ -22,6 +22,7 @@ class SettingsRepository(private val context: Context) {
         val LANGUAGE = stringPreferencesKey("language")
         val NIGHT_MODE_AUTO = booleanPreferencesKey("night_mode_auto")
         val FALL_DETECTION = booleanPreferencesKey("fall_detection")
+        val FALL_COUNTDOWN = intPreferencesKey("fall_countdown_seconds")
         val BATTERY_ALERT = booleanPreferencesKey("battery_alert")
         val CHARGING_REMINDER = booleanPreferencesKey("charging_reminder")
         val SCAM_PROTECTION = booleanPreferencesKey("scam_protection")
@@ -36,6 +37,14 @@ class SettingsRepository(private val context: Context) {
         val STEPS_TODAY = intPreferencesKey("steps_today")
         val LAST_SENSOR_VALUE = floatPreferencesKey("last_sensor_value")
         val LAST_STEPS_UPDATE_DAY = intPreferencesKey("last_steps_update_day")
+
+        /** The church: where the phone should drop to vibration, and how wide that place is. */
+        val QUIET_ZONE_LAT = doublePreferencesKey("quiet_zone_lat")
+        val QUIET_ZONE_LON = doublePreferencesKey("quiet_zone_lon")
+        val QUIET_ZONE_RADIUS = intPreferencesKey("quiet_zone_radius_m")
+
+        /** When the phone was put on vibration for being inside that place, if it is. */
+        val QUIET_ZONE_SINCE = longPreferencesKey("quiet_zone_since")
     }
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -49,6 +58,7 @@ class SettingsRepository(private val context: Context) {
             language = prefs[LANGUAGE] ?: "nl",
             nightModeAuto = prefs[NIGHT_MODE_AUTO] ?: true,
             fallDetectionEnabled = prefs[FALL_DETECTION] ?: false,
+            fallCountdownSeconds = prefs[FALL_COUNTDOWN] ?: 30,
             batteryAlertEnabled = prefs[BATTERY_ALERT] ?: true,
             chargingReminderEnabled = prefs[CHARGING_REMINDER] ?: true,
             scamProtectionEnabled = prefs[SCAM_PROTECTION] ?: false,
@@ -79,6 +89,7 @@ class SettingsRepository(private val context: Context) {
             prefs[LANGUAGE] = updated.language
             prefs[NIGHT_MODE_AUTO] = updated.nightModeAuto
             prefs[FALL_DETECTION] = updated.fallDetectionEnabled
+            prefs[FALL_COUNTDOWN] = updated.fallCountdownSeconds
             prefs[BATTERY_ALERT] = updated.batteryAlertEnabled
             prefs[CHARGING_REMINDER] = updated.chargingReminderEnabled
             prefs[SCAM_PROTECTION] = updated.scamProtectionEnabled
@@ -92,6 +103,37 @@ class SettingsRepository(private val context: Context) {
     }
 
     val sosPhoneNumberFlow: Flow<String?> = context.dataStore.data.map { it[SOS_PHONE_NUMBER] }
+
+    /** The quiet zone, or null if nobody has set one. */
+    suspend fun quietZone(): Triple<Double, Double, Int>? {
+        val prefs = context.dataStore.data.first()
+        val lat = prefs[QUIET_ZONE_LAT] ?: return null
+        val lon = prefs[QUIET_ZONE_LON] ?: return null
+        return Triple(lat, lon, prefs[QUIET_ZONE_RADIUS] ?: 150)
+    }
+
+    suspend fun setQuietZone(latitude: Double, longitude: Double, radiusMetres: Int) {
+        context.dataStore.edit {
+            it[QUIET_ZONE_LAT] = latitude
+            it[QUIET_ZONE_LON] = longitude
+            it[QUIET_ZONE_RADIUS] = radiusMetres.coerceIn(30, 2_000)
+        }
+    }
+
+    suspend fun clearQuietZone() {
+        context.dataStore.edit {
+            it.remove(QUIET_ZONE_LAT); it.remove(QUIET_ZONE_LON); it.remove(QUIET_ZONE_RADIUS)
+        }
+    }
+
+    /** Null unless the phone is on vibration right now because of the zone. */
+    suspend fun quietSince(): Long? = context.dataStore.data.first()[QUIET_ZONE_SINCE]
+
+    suspend fun setQuietSince(millis: Long?) {
+        context.dataStore.edit {
+            if (millis == null) it.remove(QUIET_ZONE_SINCE) else it[QUIET_ZONE_SINCE] = millis
+        }
+    }
 
     suspend fun setPrivacyAccepted(accepted: Boolean) {
         context.dataStore.edit { it[PRIVACY_ACCEPTED] = accepted }
@@ -118,6 +160,15 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setNightModeAuto(enabled: Boolean) {
         context.dataStore.edit { it[NIGHT_MODE_AUTO] = enabled }
+    }
+
+    /**
+     * Bounded at both ends on purpose. Under ten seconds she cannot reach the phone at all; over
+     * five minutes it is not an alarm any more. A caregiver typing a wrong number gets the nearest
+     * sane value rather than a silent fall detector.
+     */
+    suspend fun setFallCountdownSeconds(seconds: Int) {
+        context.dataStore.edit { it[FALL_COUNTDOWN] = seconds.coerceIn(10, 300) }
     }
 
     suspend fun setFallDetection(enabled: Boolean) {

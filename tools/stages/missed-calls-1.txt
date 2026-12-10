@@ -1,0 +1,3 @@
+cover-missed-calls
+R1,R2,R3
+The speaker dome announced the newest call-log row whatever its direction, so an outgoing call she had just placed came back as te ha llamado. The query is now narrowed to missed calls within the last day, the sentence says how long ago, and the no-missed-calls case is said explicitly. Pure wording logic moved to MissedCalls.kt with unit tests.

@@ -28,6 +28,11 @@ import android.telephony.PhoneNumberUtils
 import android.telephony.SmsManager
 import android.telephony.TelephonyManager
 import android.util.Log
+import com.seniorenlauncher.service.FallDetectionService
+import com.seniorenlauncher.remote.PhoneState
+import com.seniorenlauncher.service.QuietZone
+import com.seniorenlauncher.service.VolumeGuard
+import com.seniorenlauncher.util.PermissionUtils
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationServices
@@ -41,6 +46,8 @@ import com.seniorenlauncher.data.model.AppTheme
 import com.seniorenlauncher.data.model.BlockedNumber
 import com.seniorenlauncher.data.model.Medication
 import com.seniorenlauncher.data.model.QuickContact
+import com.seniorenlauncher.remote.RemoteConfig
+import com.seniorenlauncher.remote.RemoteWorker
 import com.seniorenlauncher.service.RadioService
 import com.seniorenlauncher.service.SOSService
 import com.seniorenlauncher.service.SeniorInCallService
@@ -92,12 +99,29 @@ class SmsReceiver : BroadcastReceiver() {
     private suspend fun handleRemoteCommand(context: Context, body: String, sender: String) {
         val dao = LauncherApp.instance.database.contactDao()
         val sosContacts = dao.getSosContactsSync()
-        
+
         if (!isAuthorized(context, sender, sosContacts)) {
             Log.w("SmsReceiver", "Onbevoegd afstandscommando geweigerd")
             return
         }
 
+        val answer = dispatch(context, body, sender) ?: return
+        sendReply(context, sender, REPLY_PREFIX + answer)
+    }
+
+    /**
+     * Split [body] into commands, carry them out, and join what they said.
+     *
+     * No authorisation and no reply: the caller decides both. Over SMS the sender is a number that
+     * has to be checked against her contacts and the answer goes back as a text; over the relay the
+     * caregiver was authorised by the token he used to connect and the answer goes back down the
+     * socket he is already holding. Everything between those two ends is the same code, which is
+     * the point -- a second implementation would drift, and the one that drifted would be the SMS
+     * path, which is the path that has to work when nothing else does.
+     *
+     * Returns null when nothing in [body] was a command we know.
+     */
+    private suspend fun dispatch(context: Context, body: String, sender: String): String? {
         val results = mutableListOf<String>()
         
         // Split op '#' maar behoud de prefix, of behoud LAUN_ commando's
@@ -111,6 +135,7 @@ class SmsReceiver : BroadcastReceiver() {
             val cmdUpper = cmd.uppercase()
             when {
                 cmdUpper.contains("LAUN_GELUID") || cmdUpper.contains("LAUN_ZOEK") -> results.add(processSystemCommand(context, cmdUpper))
+                cmdUpper.startsWith("#SOCKET") -> results.add(processDoorbell(context))
                 cmdUpper.startsWith("#WAAR") -> results.add(processLocation(context))
                 cmdUpper.startsWith("#SPEAKER") -> {
                     SeniorInCallService.setForceSpeaker(true)
@@ -132,6 +157,8 @@ class SmsReceiver : BroadcastReceiver() {
                 cmdUpper.startsWith("#SCHERM_TIJD") -> results.add(processScreenTimeout(context, cmd))
                 cmdUpper.startsWith("#LAATSTE_OPROEP") -> results.add(processLastCall(context))
                 cmdUpper.startsWith("#SOS_NU") -> results.add(processForceSos(context))
+                cmdUpper.startsWith("#VAL") -> results.add(processFall(context, cmd))
+                cmdUpper.startsWith("#KERK") -> results.add(processChurch(context, cmd))
                 cmdUpper.startsWith("#RESTART") -> results.add(processRestart(context))
                 cmdUpper.startsWith("#AGENDA_VANDAAG") -> results.add(processAgendaToday(context))
                 cmdUpper.startsWith("#WEKKERS_LIJST") -> results.add(processAlarmsList())
@@ -163,10 +190,7 @@ class SmsReceiver : BroadcastReceiver() {
             }
         }
 
-        if (results.isNotEmpty()) {
-            val reply = "Sionro Remote:\n" + results.joinToString("\n")
-            sendReply(context, sender, reply)
-        }
+        return results.takeIf { it.isNotEmpty() }?.joinToString("\n")
     }
 
     private fun isAuthorized(context: Context, sender: String, sosContacts: List<QuickContact>): Boolean {
@@ -206,12 +230,31 @@ class SmsReceiver : BroadcastReceiver() {
         } catch (e: Exception) { context.getString(R.string.sms_reply_bt_error) }
     }
 
+    /**
+     * Silent, vibration, or back to ringing.
+     *
+     * Vibration is here because of church: the one occasion the owner named where the phone should
+     * stop ringing, and the one way of reaching her that still works when it is not allowed to make
+     * a sound. Since the volume guard holds the ringer against her own hands, this command is the
+     * only way the phone goes quiet at all, and it is her sons who send it.
+     */
     private fun processSilentMode(context: Context, command: String): String {
-        val turnOn = smsSwitchValue(command) ?: return context.getString(R.string.sms_reply_silent_usage)
-        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val argument = command.dropWhile { !it.isWhitespace() }.trim().uppercase(Locale.ROOT)
+        val mode = when {
+            argument == "TRIL" || argument == "VIBRA" -> AudioManager.RINGER_MODE_VIBRATE
+            else -> when (smsSwitchValue(command)) {
+                true -> AudioManager.RINGER_MODE_SILENT
+                false -> AudioManager.RINGER_MODE_NORMAL
+                null -> return context.getString(R.string.sms_reply_silent_usage)
+            }
+        }
         return try {
-            am.ringerMode = if (turnOn) AudioManager.RINGER_MODE_SILENT else AudioManager.RINGER_MODE_NORMAL
-            if (turnOn) context.getString(R.string.sms_reply_silent_on) else context.getString(R.string.sms_reply_silent_off)
+            VolumeGuard.pinRingerMode(context, mode)
+            when (mode) {
+                AudioManager.RINGER_MODE_VIBRATE -> context.getString(R.string.sms_reply_silent_vibrate)
+                AudioManager.RINGER_MODE_SILENT -> context.getString(R.string.sms_reply_silent_on)
+                else -> context.getString(R.string.sms_reply_silent_off)
+            }
         } catch (e: SecurityException) {
             context.getString(R.string.sms_reply_silent_denied)
         }
@@ -263,6 +306,86 @@ class SmsReceiver : BroadcastReceiver() {
         val turnOn = smsSwitchValue(command) ?: return LauncherApp.instance.getString(R.string.sms_reply_scam_usage)
         LauncherApp.instance.settingsRepository.updateSettings { it.copy(scamProtectionEnabled = turnOn) }
         return if (turnOn) LauncherApp.instance.getString(R.string.sms_reply_scam_on) else LauncherApp.instance.getString(R.string.sms_reply_scam_off)
+    }
+
+    /**
+     * The fall detector: on, off, or how long she gets to say she is all right.
+     *
+     * The seconds are here because the owner asked for them to be adjustable from the caregiver
+     * side rather than fixed: thirty is a guess, and whether it is too short for her to reach a
+     * dome or so long that a real fall waits too much is something only her sons will find out.
+     * The command is the only way to change it without taking the phone off her.
+     */
+    private suspend fun processFall(context: Context, body: String): String {
+        val argument = body.substringAfter("#VAL", "").trim().substringBefore(" ").trim()
+        val repository = LauncherApp.instance.settingsRepository
+
+        val seconds = argument.toIntOrNull()
+        if (seconds != null) {
+            if (seconds !in 10..300) return context.getString(R.string.sms_reply_fall_usage)
+            repository.setFallCountdownSeconds(seconds)
+            return context.getString(R.string.sms_reply_fall_seconds, seconds)
+        }
+
+        val turnOn = smsSwitchValue(body) ?: return context.getString(R.string.sms_reply_fall_usage)
+        repository.setFallDetection(turnOn)
+        val service = Intent(context, FallDetectionService::class.java)
+        if (!turnOn) {
+            context.stopService(service)
+            return context.getString(R.string.sms_reply_fall_off)
+        }
+        if (!PermissionUtils.hasFallDetectionPermissions(context)) {
+            repository.setFallDetection(false)
+            return context.getString(R.string.sms_reply_fall_no_perm)
+        }
+        return try {
+            context.startForegroundService(service)
+            context.getString(R.string.sms_reply_fall_on)
+        } catch (e: Exception) {
+            repository.setFallDetection(false)
+            Log.w("SmsReceiver", "fall detector would not start", e)
+            context.getString(R.string.sms_reply_fall_error)
+        }
+    }
+
+    /**
+     * Where the phone is allowed to stop ringing: the church.
+     *
+     * Her sons set the circle once -- by coordinates, or with HIER while the phone is standing in
+     * it -- and after that the phone looks after itself, dropping to vibration when it is inside
+     * and ringing again when it leaves. This exists because the volume guard took the ringer away
+     * from her, and nobody is going to text from a pew.
+     */
+    private suspend fun processChurch(context: Context, body: String): String {
+        val repository = LauncherApp.instance.settingsRepository
+        val parts = body.substringAfter("#KERK", "").trim()
+            .split(" ", ",", ";").map { it.trim() }.filter { it.isNotEmpty() }
+        val first = parts.firstOrNull()?.uppercase(Locale.ROOT)
+            ?: return context.getString(R.string.sms_reply_church_usage)
+
+        if (first == "UIT") {
+            repository.clearQuietZone()
+            QuietZone.evaluate(context)
+            return context.getString(R.string.sms_reply_church_off)
+        }
+
+        val (latitude, longitude, radiusAt) = if (first == "HIER") {
+            val fix = PhoneState.lastKnownLocation(context)
+                ?: return context.getString(R.string.sms_reply_church_no_fix)
+            Triple(fix.latitude, fix.longitude, 1)
+        } else {
+            val latitude = parts.getOrNull(0)?.toDoubleOrNull()
+            val longitude = parts.getOrNull(1)?.toDoubleOrNull()
+            if (latitude == null || longitude == null ||
+                latitude !in -90.0..90.0 || longitude !in -180.0..180.0
+            ) return context.getString(R.string.sms_reply_church_usage)
+            Triple(latitude, longitude, 2)
+        }
+
+        val radius = parts.getOrNull(radiusAt)?.toIntOrNull() ?: QuietZone.DEFAULT_RADIUS_M
+        repository.setQuietZone(latitude, longitude, radius)
+        QuietZone.evaluate(context)
+        return context.getString(R.string.sms_reply_church_set, radius)
     }
 
     private suspend fun processBlockNumber(body: String): String {
@@ -376,7 +499,7 @@ class SmsReceiver : BroadcastReceiver() {
         try {
             val input = body.split(" ").getOrNull(1)?.toInt()?.coerceIn(0, 10) ?: 10
             val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-            am.setStreamVolume(AudioManager.STREAM_MUSIC, (input * max / 10), 0)
+            VolumeGuard.pin(context, AudioManager.STREAM_MUSIC, input * max / 10)
             return context.getString(R.string.sms_reply_media_vol_ok, input)
         } catch (e: Exception) { return context.getString(R.string.sms_reply_media_vol_error) }
     }
@@ -535,7 +658,10 @@ class SmsReceiver : BroadcastReceiver() {
         val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         try {
             val input = body.split(" ").getOrNull(1)?.toInt()?.coerceIn(0, 10) ?: 10
-            am.setStreamVolume(AudioManager.STREAM_RING, (input * am.getStreamMaxVolume(AudioManager.STREAM_RING) / 10), 0)
+            // Through the guard, so this becomes the level it holds rather than one more change
+            // for it to undo.
+            VolumeGuard.pin(context, AudioManager.STREAM_RING, input * am.getStreamMaxVolume(AudioManager.STREAM_RING) / 10)
+            VolumeGuard.pin(context, AudioManager.STREAM_NOTIFICATION, input * am.getStreamMaxVolume(AudioManager.STREAM_NOTIFICATION) / 10)
             return context.getString(R.string.sms_reply_volume_ok, input)
         } catch (e: Exception) { return context.getString(R.string.sms_reply_volume_error) }
     }
@@ -556,6 +682,28 @@ class SmsReceiver : BroadcastReceiver() {
             putExtra("NAVIGATE_TO", "alarm_trigger"); putExtra("ALARM_LABEL", context.getString(R.string.sms_reply_ping_label)); putExtra("isAgendaEvent", true); putExtra("agendaTitle", context.getString(R.string.sms_reply_ping_title))
         })
         return context.getString(R.string.sms_reply_ping_started)
+    }
+
+    /**
+     * The doorbell: a text whose only job is to get the phone onto the relay.
+     *
+     * This is the whole of the transport design in one command. The phone holds no socket open --
+     * a connection kept alive around the clock costs battery on a phone whose owner cannot be
+     * relied on to put it back on the charger -- so a caregiver who wants it now sends this, from
+     * his own phone, and everything after that happens over the socket. No gateway, no account, no
+     * third party: the text comes from a number already in her contacts and is already authorised
+     * by the time it reaches here.
+     *
+     * The reply is sent before the visit, not after. It says the phone heard, which is the only
+     * thing it can honestly say at this point; whether the relay was reachable is something the
+     * caregiver's own app will see, or not see, within a few seconds.
+     */
+    private fun processDoorbell(context: Context): String {
+        if (!RemoteConfig.isConfigured(context)) {
+            return context.getString(R.string.sms_reply_socket_unconfigured)
+        }
+        RemoteWorker.ringDoorbell(context)
+        return context.getString(R.string.sms_reply_socket_started)
     }
 
     private suspend fun processLockSettings(body: String): String {
@@ -675,5 +823,25 @@ class SmsReceiver : BroadcastReceiver() {
         val pi = PendingIntent.getActivity(context, address.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val builder = NotificationCompat.Builder(context, LauncherApp.CH_SMS).setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle(address).setContentText(body).setPriority(NotificationCompat.PRIORITY_MAX).setAutoCancel(true).setContentIntent(pi)
         nm.notify(address.hashCode(), builder.build())
+    }
+
+    companion object {
+
+        /**
+         * What every SMS answer opens with. Pinned by the caregiver app's parser and by
+         * SharedLegacyContractTest, so it belongs to the SMS transport alone: the relay carries the
+         * bare answer, because a socket frame already says who it is from.
+         */
+        private const val REPLY_PREFIX = "Sionro Remote:\n"
+
+        /**
+         * Carry out the commands in [body] on behalf of [sender], without sending anything back.
+         *
+         * For the relay. [sender] is used only by the commands that need to know who asked --
+         * `#BEL_TERUG` calls him back -- so it must be a number when one is known. Authorisation
+         * happened at the relay handshake; this does not repeat it.
+         */
+        suspend fun runRemoteCommands(context: Context, body: String, sender: String): String? =
+            SmsReceiver().dispatch(context, body, sender)
     }
 }
