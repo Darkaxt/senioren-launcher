@@ -1,0 +1,3 @@
+contacts-paging-release
+L12
+Signed release with one contact per screen and snap paging in Contactos, no further source changes

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No accessibilityEventTypes on purpose: the service never follows what happens on the screen. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagReportViewIds"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/video_call_confirmer_description"
+    android:isAccessibilityTool="true"
+    android:packageNames="com.whatsapp" />

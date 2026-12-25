@@ -883,6 +883,8 @@
     <string name="incall_announce">Te llama %1$s.</string>
     <string name="incall_announce_unknown">Te llaman.</string>
     <string name="whatsapp_call_listener">Decir quién llama por WhatsApp</string>
+    <string name="video_call_confirmer">Empezar la videollamada</string>
+    <string name="video_call_confirmer_description">Al pulsar el botón de videollamada, confirma por ti la pregunta de WhatsApp. No hace nada más.</string>
 
     <!-- A detected fall: the countdown she can call off, said and shown. -->
     <string name="cover_fall_countdown">¿SE HA CAÍDO?

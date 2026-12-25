@@ -2,12 +2,14 @@ package com.seniorenlauncher.ui.screens
 
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -22,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -35,6 +38,7 @@ import com.seniorenlauncher.data.model.QuickContact
 import com.seniorenlauncher.ui.components.BigButton
 import com.seniorenlauncher.ui.components.ScreenHeader
 import com.seniorenlauncher.util.ContactNames
+import com.seniorenlauncher.service.VideoCallConfirmer
 import com.seniorenlauncher.util.WhatsAppActions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -43,8 +47,9 @@ import kotlinx.coroutines.withContext
  * Familia: the people she calls.
  *
  * The saved contacts that have a photo each get a whole page of their own — her picture, then the
- * two things she can do with that person — and she moves between them by scrolling down. The other
- * saved contacts follow as a plain large list. The screen is read-only on purpose: contacts
+ * two things she can do with that person. One swipe goes to the next person and stops there, so the
+ * screen never shows halves of two people. The other saved contacts follow as a plain large list,
+ * a full screen of it at a time. The screen is read-only on purpose: contacts
  * are added and edited by the caregiver, in Settings behind the PIN, so there is nothing here she
  * can delete or rearrange by accident.
  */
@@ -84,39 +89,62 @@ fun ContactsScreen(onBack: () -> Unit) {
             return@Column
         }
 
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            contentPadding = PaddingValues(bottom = 24.dp)
-        ) {
-            items(featured, key = { "page-${it.id}" }) { contact ->
-                // Just under a full screen, so the top of the next person shows and it is clear
-                // that scrolling down leads somewhere.
-                FeaturedContactPage(
-                    contact = contact,
-                    modifier = Modifier.fillParentMaxHeight(0.92f)
-                )
-            }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(bottom = 16.dp)) {
+            // As many rows as fit whole, so the list pages like the photos do.
+            val textHeight = (52 * LocalDensity.current.fontScale).dp
+            val rowHeight = maxOf(56.dp, textHeight) + 28.dp
+            val heading = 52.dp
+            val perPage = ((maxHeight - heading) / (rowHeight + ROW_GAP)).toInt().coerceAtLeast(1)
+            val lists = rest.chunked(perPage)
 
-            // The heading only makes sense as a divider under the photo pages; with no photo
-            // pages above it, the list is the whole screen and needs no label.
-            if (rest.isNotEmpty() && featured.isNotEmpty()) {
-                item(key = "agenda-header") {
-                    Text(
-                        stringResource(R.string.contacts_address_book),
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
+            val pager = rememberPagerState { featured.size + lists.size }
+            VerticalPager(
+                state = pager,
+                modifier = Modifier.fillMaxSize(),
+                pageSpacing = 16.dp,
+                // The next picture is ready before she gets to it.
+                beyondViewportPageCount = 1,
+                // A short swipe is enough, and it settles quickly.
+                flingBehavior = PagerDefaults.flingBehavior(
+                    state = pager,
+                    snapAnimationSpec = tween(180),
+                    snapPositionalThreshold = 0.15f
+                ),
+                key = { page ->
+                    featured.getOrNull(page)?.let { "page-${it.id}" } ?: "list-${page - featured.size}"
                 }
-            }
-            items(rest, key = { "row-${normalizeNumber(it.number)}" }) { entry ->
-                AddressBookRow(entry = entry, onCall = { makeDirectCall(context, entry.number) })
+            ) { page ->
+                val contact = featured.getOrNull(page)
+                if (contact != null) {
+                    FeaturedContactPage(contact = contact, modifier = Modifier.fillMaxSize())
+                } else {
+                    Column(
+                        Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(ROW_GAP)
+                    ) {
+                        // Only a divider after the photos; on its own the list needs no label.
+                        if (featured.isNotEmpty()) {
+                            Text(
+                                stringResource(R.string.contacts_address_book),
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+                        lists.getOrNull(page - featured.size).orEmpty().forEach { entry ->
+                            AddressBookRow(
+                                entry = entry,
+                                onCall = { makeDirectCall(context, entry.number) }
+                            )
+                        }
+                    }
+                }
             }
         }
     }
 }
+
+private val ROW_GAP = 12.dp
 
 @Composable
 private fun FeaturedContactPage(contact: QuickContact, modifier: Modifier = Modifier) {
@@ -190,7 +218,9 @@ private fun FeaturedContactPage(contact: QuickContact, modifier: Modifier = Modi
                 tileHeight = 150.dp,
                 modifier = Modifier.weight(1f),
                 onClick = {
-                    if (row == null || !WhatsAppActions.startAction(context, row)) {
+                    if (row != null && WhatsAppActions.startAction(context, row)) {
+                        VideoCallConfirmer.expectQuestion()
+                    } else {
                         Toast.makeText(
                             context,
                             context.getString(R.string.contact_video_unavailable),

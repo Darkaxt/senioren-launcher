@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.database.ContentObserver
 import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -41,14 +42,22 @@ object VolumeGuard {
 
     /**
      * Everything she can reach with the keys and would miss if it were down: the ringer, its
-     * notification twin, the alarm the fall countdown shouts through, and the radio.
+     * notification twin, the alarm the fall countdown shouts through, the radio, and the voice at
+     * the other end of a call.
      */
     private val GUARDED = intArrayOf(
         AudioManager.STREAM_RING,
         AudioManager.STREAM_NOTIFICATION,
         AudioManager.STREAM_ALARM,
         AudioManager.STREAM_MUSIC,
+        AudioManager.STREAM_VOICE_CALL,
     )
+
+    /**
+     * Held at the top, whatever the phone was on. She is hard of hearing, and no caregiver command
+     * sets these two, so there is nobody's choice to remember.
+     */
+    private val ALWAYS_LOUDEST = setOf(AudioManager.STREAM_VOICE_CALL, AudioManager.STREAM_ALARM)
 
     /**
      * The two streams Android ties to the ringer mode.
@@ -72,6 +81,10 @@ object VolumeGuard {
     @Volatile
     private var applying = false
 
+    /** True while a caller's name is being said, when the ringer is meant to be low. */
+    @Volatile
+    private var ringerLowered = false
+
     fun start(context: Context) {
         if (observer != null) return
         val app = context.applicationContext
@@ -89,6 +102,8 @@ object VolumeGuard {
         for (stream in GUARDED) {
             val key = keyFor(stream)
             when {
+                stream in ALWAYS_LOUDEST ->
+                    runCatching { pinned[stream] = am.getStreamMaxVolume(stream) }
                 saved.contains(key) -> pinned[stream] = saved.getInt(key, 0)
                 // Nothing remembered yet: take what the phone is on, unless it is on vibration,
                 // where the ringer reads zero and means nothing.
@@ -119,6 +134,24 @@ object VolumeGuard {
             IntentFilter(AudioManager.RINGER_MODE_CHANGED_ACTION),
             ContextCompat.RECEIVER_EXPORTED,
         )
+
+        // The call volume is kept per output, so it is looked at again when a call starts and when
+        // the sound moves between the earpiece and the speaker.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val executor = ContextCompat.getMainExecutor(app)
+            val again = Runnable { restore(app) }
+            val soon = {
+                main.removeCallbacks(again)
+                restore(app)
+                main.postDelayed(again, 700)
+                Unit
+            }
+            runCatching {
+                am.addOnModeChangedListener(executor) { soon() }
+                am.addOnCommunicationDeviceChangedListener(executor) { soon() }
+            }.onFailure { Log.w(TAG, "could not follow calls", it) }
+        }
+        restore(app)
 
         Log.i(TAG, "guarding the volume at ${pinned.entries.joinToString { "${it.key}=${it.value}" }}")
     }
@@ -171,6 +204,15 @@ object VolumeGuard {
     private fun isQuiet(): Boolean =
         pinnedRingerMode != null && pinnedRingerMode != AudioManager.RINGER_MODE_NORMAL
 
+    /**
+     * Turn the ringer down while a caller's name is said, and back up after. It goes through the
+     * guard, which otherwise turned the ringer up again in the middle of the name.
+     */
+    fun lowerRinger(context: Context, lowered: Boolean) {
+        ringerLowered = lowered
+        restore(context.applicationContext)
+    }
+
     /** What a stream is meant to be, for whoever needs to hand it back afterwards. */
     fun pinnedVolume(stream: Int): Int? = pinned[stream]
 
@@ -189,7 +231,9 @@ object VolumeGuard {
                 }
             }
             val quiet = isQuiet()
-            for ((stream, wanted) in pinned) {
+            for ((stream, level) in pinned) {
+                val wanted =
+                    if (ringerLowered && stream == AudioManager.STREAM_RING) minOf(1, level) else level
                 if (quiet && stream in RINGER_COUPLED) continue
                 val current = runCatching { am.getStreamVolume(stream) }.getOrNull() ?: continue
                 if (current == wanted) continue

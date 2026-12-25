@@ -1,7 +1,6 @@
 package com.seniorenlauncher.service
 
 import android.content.Context
-import android.media.AudioManager
 import com.seniorenlauncher.R
 import com.seniorenlauncher.util.Speaker
 import kotlinx.coroutines.CoroutineScope
@@ -20,8 +19,6 @@ import kotlinx.coroutines.launch
  */
 object CallAnnouncer {
     fun announce(context: Context, callerName: String?, isRinging: () -> Boolean) {
-        val audio = context.getSystemService(AudioManager::class.java)
-        val ringVolume = runCatching { audio.getStreamVolume(AudioManager.STREAM_RING) }.getOrNull()
         val text = callerName
             ?.let { context.getString(R.string.incall_announce, it) }
             ?: context.getString(R.string.incall_announce_unknown)
@@ -30,22 +27,16 @@ object CallAnnouncer {
             try {
                 repeat(4) { round ->
                     if (!isRinging()) return@launch
-                    if (ringVolume != null) {
-                        runCatching { audio.setStreamVolume(AudioManager.STREAM_RING, 1, 0) }
-                    }
+                    VolumeGuard.lowerRinger(context, true)
                     Speaker.say(text)
                     delay(2800)
-                    if (ringVolume != null) {
-                        runCatching { audio.setStreamVolume(AudioManager.STREAM_RING, ringVolume, 0) }
-                    }
+                    VolumeGuard.lowerRinger(context, false)
                     if (round < 3) delay(3500)
                 }
             } finally {
                 // Whatever happens -- answered, rejected, cancelled -- she must not be left with a
                 // phone that rings at volume 1 for the rest of the day.
-                if (ringVolume != null) {
-                    runCatching { audio.setStreamVolume(AudioManager.STREAM_RING, ringVolume, 0) }
-                }
+                VolumeGuard.lowerRinger(context, false)
                 Speaker.stop()
             }
         }

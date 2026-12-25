@@ -16,7 +16,7 @@ class VoiceCommandParserTest {
         QuickContact(id = id, name = name, phoneNumber = number)
 
     private val family = listOf(
-        contact(1, "Luis Alberto", "+34600000011"),
+        contact(1, "Luis Alberto", "+34600000001"),
         contact(2, "Tomas", "+34600000022"),
     )
 
@@ -50,7 +50,7 @@ class VoiceCommandParserTest {
     @Test
     fun asksWhichOneWhenTwoPeopleShareAFirstName() {
         val twoLuises = listOf(
-            contact(1, "Luis Alberto", "+34600000011"),
+            contact(1, "Luis Alberto", "+34600000001"),
             contact(3, "Luis Antonio", "+34600000000"),
         )
         val command = VoiceCommandParser.parse("llama a Luis", twoLuises)
@@ -61,7 +61,7 @@ class VoiceCommandParserTest {
     @Test
     fun prefersTheWholeNameOverASharedFirstName() {
         val twoLuises = listOf(
-            contact(1, "Luis Alberto", "+34600000011"),
+            contact(1, "Luis Alberto", "+34600000001"),
             contact(3, "Luis Antonio", "+34600000000"),
         )
         assertEquals(

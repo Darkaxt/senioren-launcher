@@ -1,0 +1,3 @@
+video-confirm-release
+L10
+Signed release that confirms the WhatsApp video call question after her own press, with the parser tests, no further source changes
