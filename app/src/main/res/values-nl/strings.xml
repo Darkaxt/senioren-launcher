@@ -820,6 +820,9 @@
     <string name="cover_voice_prompt">ZEG HET</string>
     <string name="cover_voice_prompt_spoken">Zeg het maar.</string>
     <string name="cover_voice_listening">IK LUISTER</string>
+    <string name="cover_call_from">%1$s BELT</string>
+    <string name="cover_call_unknown">U WORDT GEBELD</string>
+    <string name="cover_call_talking">IN GESPREK</string>
     <string name="cover_voice_calling">IK BEL %1$s</string>
     <string name="cover_voice_calling_spoken">Ik bel %1$s.</string>
     <string name="cover_voice_not_understood">NIET BEGREPEN</string>

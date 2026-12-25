@@ -825,6 +825,9 @@
     <string name="cover_voice_prompt">DIME</string>
     <string name="cover_voice_prompt_spoken">Dime.</string>
     <string name="cover_voice_listening">ESCUCHANDO</string>
+    <string name="cover_call_from">LLAMA %1$s</string>
+    <string name="cover_call_unknown">TE LLAMAN</string>
+    <string name="cover_call_talking">HABLANDO</string>
     <string name="cover_voice_calling">LLAMANDO A %1$s</string>
     <string name="cover_voice_calling_spoken">Llamando a %1$s.</string>
     <string name="cover_voice_not_understood">NO TE HE ENTENDIDO</string>

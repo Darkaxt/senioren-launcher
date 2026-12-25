@@ -1,6 +1,8 @@
 package com.seniorenlauncher.service
 
 import android.annotation.SuppressLint
+import android.app.ActivityOptions
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -11,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.CallLog
 import android.util.Log
 import android.util.TypedValue
@@ -59,6 +62,9 @@ import java.util.Locale
  *     y  776..882  our top dome      -> loudspeaker, reads the screen aloud
  *     y  876..961  emporia           -> answer / reject, untouched
  *     y  972..1066 our bottom dome   -> microphone, listens for a voice command
+ *
+ * A WhatsApp call is the exception. emporia's screen knows nothing about it, so its two call domes
+ * do nothing, and while one lasts we lay our own green and red over them. See [showCall].
  */
 object CoverOverlay {
 
@@ -120,9 +126,21 @@ object CoverOverlay {
      */
     private const val DOME_DROP = 10
 
+    /**
+     * The two call domes, taken only during a WhatsApp call. Each window runs from the edge of the
+     * panel to the edge of the middle domes, so a press off the centre of the dome still counts.
+     */
+    private const val CALL_DOME_CY = 918
+    private const val CALL_DOME_W = 235
+    private const val CALL_DOME_H = 240
+    private const val CALL_PRESS_GAP_MS = 1_500L
+
     private var content: View? = null
     private var topDome: View? = null
     private var bottomDome: View? = null
+    private var answerDome: View? = null
+    private var hangUpDome: View? = null
+    private var lastCallPress = 0L
     private var clockView: TextView? = null
     private var callerView: TextView? = null
     private var statusView: TextView? = null
@@ -193,6 +211,7 @@ object CoverOverlay {
         // A reminder that was already up when the cover was shut goes straight onto it.
         val pending = alertText
         if (pending != null && fallSeconds == null) showStatus(pending, Tone.ALERT)
+        if (appCall != null) applyCall(app)
         tickReceiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) = refresh(app)
         }.also { app.registerReceiver(it, IntentFilter(Intent.ACTION_TIME_TICK)) }
@@ -209,6 +228,7 @@ object CoverOverlay {
         for (view in listOfNotNull(content, topDome, bottomDome)) {
             runCatching { wm?.removeView(view) }
         }
+        removeCallDomes(app)
         content = null; topDome = null; bottomDome = null
         clockView = null; callerView = null; statusView = null
         Speaker.stop()
@@ -347,7 +367,7 @@ object CoverOverlay {
         alertText = text
         alertAck = onAck
         main.post {
-            if (alertText == null || fallSeconds != null) return@post
+            if (alertText == null || fallSeconds != null || appCall != null) return@post
             // Anything already waiting to put the clock back would wipe this off the panel.
             main.removeCallbacksAndMessages(null)
             voiceBusy = false
@@ -375,6 +395,106 @@ object CoverOverlay {
         return true
     }
 
+    // ---- a WhatsApp call -------------------------------------------------------------------
+
+    /** A call in another app. [answer] is null once it has been answered. */
+    class AppCall(val who: String?, val answer: PendingIntent?, val hangUp: PendingIntent?)
+
+    @Volatile
+    private var appCall: AppCall? = null
+
+    /** Name the caller on the cover and make the green and red domes answer and hang up. */
+    fun showCall(context: Context, call: AppCall) {
+        val app = context.applicationContext
+        appCall = call
+        main.post { if (isShowing && appCall != null) applyCall(app) }
+    }
+
+    /** The call is over, or nobody answered it. The call domes go back to emporia. */
+    fun clearCall(context: Context) {
+        if (appCall == null) return
+        val app = context.applicationContext
+        appCall = null
+        main.post {
+            if (appCall != null) return@post
+            removeCallDomes(app)
+            if (fallSeconds == null) showClock()
+        }
+    }
+
+    private fun applyCall(context: Context) {
+        if (voiceBusy) stopVoice(context)
+        if (answerDome == null) {
+            val wm = context.getSystemService(WindowManager::class.java) ?: return
+            try {
+                answerDome = buildCallDome(context, Tone.WORKING.background) { appCall?.answer }
+                    .also { wm.addView(it, callDomeParams(Gravity.START)) }
+                hangUpDome = buildCallDome(context, Tone.FAILED.background) { appCall?.hangUp }
+                    .also { wm.addView(it, callDomeParams(Gravity.END)) }
+            } catch (e: Exception) {
+                Log.e(TAG, "could not take the call domes", e)
+                removeCallDomes(context)
+            }
+        }
+        if (fallSeconds == null) showCallStatus(context)
+    }
+
+    private fun showCallStatus(context: Context) {
+        val call = appCall ?: return
+        val name = call.who?.let { ContactNames.shown(it) }
+        val text = when {
+            call.answer == null -> name ?: context.getString(R.string.cover_call_talking)
+            name == null -> context.getString(R.string.cover_call_unknown)
+            else -> context.getString(R.string.cover_call_from, name)
+        }
+        showStatus(text, Tone.WORKING)
+    }
+
+    private fun removeCallDomes(context: Context) {
+        val wm = context.getSystemService(WindowManager::class.java)
+        for (view in listOfNotNull(answerDome, hangUpDome)) runCatching { wm?.removeView(view) }
+        answerDome = null; hangUpDome = null
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun buildCallDome(context: Context, colour: Int, action: () -> PendingIntent?): View =
+        View(context).apply {
+            setBackgroundColor(colour)
+            setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) pressCall(context, action())
+                true
+            }
+        }
+
+    private fun pressCall(context: Context, action: PendingIntent?) {
+        if (action == null) return
+        // One press of a stiff dome can land as two touches.
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastCallPress < CALL_PRESS_GAP_MS) return
+        lastCallPress = now
+        try {
+            val options = ActivityOptions.makeBasic()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                @Suppress("DEPRECATION")
+                options.setPendingIntentBackgroundActivityStartMode(
+                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                )
+            }
+            action.send(context, 0, null, null, null, null, options.toBundle())
+            Log.i(TAG, "call dome pressed")
+        } catch (e: Exception) {
+            Log.e(TAG, "the call dome did nothing", e)
+        }
+    }
+
+    private fun callDomeParams(side: Int) = baseParams().apply {
+        width = CALL_DOME_W
+        height = CALL_DOME_H
+        gravity = Gravity.TOP or side
+        x = 0
+        y = CALL_DOME_CY - CALL_DOME_H / 2
+    }
+
     // ---- the two domes we take ------------------------------------------------------------
 
     /**
@@ -392,6 +512,7 @@ object CoverOverlay {
             FallAlarm.cancel(context, "cover dome")
             return
         }
+        if (appCall != null) return
         if (acknowledgeAlert()) return
 
         val spoken = StringBuilder(context.getString(R.string.cover_spoken_time, clockView?.text ?: ""))
@@ -441,6 +562,7 @@ object CoverOverlay {
             FallAlarm.cancel(context, "cover dome")
             return
         }
+        if (appCall != null) return
         if (acknowledgeAlert()) return
 
         if (voiceBusy) {
@@ -634,6 +756,8 @@ object CoverOverlay {
     }
 
     private fun showClock() {
+        // A call outlasts everything but a fall.
+        content?.let { if (appCall != null) { showCallStatus(it.context); return } }
         // A reminder outlasts every answer: the clock only comes back once she has answered it.
         alertText?.let { showStatus(it, Tone.ALERT); return }
         content?.setBackgroundColor(Tone.CALM.background)

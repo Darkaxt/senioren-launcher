@@ -1,0 +1,3 @@
+whatsapp-cover-call-release
+L9
+Signed release that answers and ends WhatsApp calls with the lid domes, no further source changes
