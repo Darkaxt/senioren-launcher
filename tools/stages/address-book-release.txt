@@ -1,0 +1,3 @@
+address-book-release
+L4
+Signed release that copies her contacts to the address book for WhatsApp, no further source changes

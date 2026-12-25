@@ -16,6 +16,7 @@ import com.seniorenlauncher.service.CoverState
 import com.seniorenlauncher.service.QuietZone
 import com.seniorenlauncher.service.QuietZoneWorker
 import com.seniorenlauncher.service.VolumeGuard
+import com.seniorenlauncher.util.AddressBookMirror
 import com.seniorenlauncher.util.Speaker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -145,6 +146,11 @@ class LauncherApp : Application() {
         // zone is set, since with none set the visit reads one boolean and goes back to sleep.
         QuietZoneWorker.schedule(this)
         CoroutineScope(Dispatchers.IO).launch { runCatching { QuietZone.evaluate(this@LauncherApp) } }
+
+        // Every change to her contacts, whoever made it, reaches the address book WhatsApp reads.
+        CoroutineScope(Dispatchers.IO).launch {
+            database.contactDao().getAll().collect { AddressBookMirror.sync(this@LauncherApp, it) }
+        }
 
         RemoteConfig.adoptManagedConfiguration(this)
         RemoteWorker.schedulePoll(this)

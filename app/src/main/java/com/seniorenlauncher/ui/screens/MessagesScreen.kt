@@ -3,6 +3,7 @@ package com.seniorenlauncher.ui.screens
 import android.Manifest
 import android.content.pm.PackageManager
 import com.seniorenlauncher.LauncherApp
+import com.seniorenlauncher.remote.MaintenanceParsing
 import kotlinx.coroutines.flow.first
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -391,7 +392,9 @@ fun NewMessageScreen(onContactSelected: (String, String) -> Unit) {
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
             val saved = LauncherApp.instance.database.contactDao().getAll().first().map { it.name to it.phoneNumber }
-            val device = fetchAllDeviceContacts(context).map { it.name to it.number }
+            val device = fetchAllDeviceContacts(context)
+                .filter { entry -> saved.none { MaintenanceParsing.sameNumber(it.second, entry.number) } }
+                .map { it.name to it.number }
             contacts = (saved + device)
                 .filter { normalizeNumber(it.second).isNotEmpty() }
                 .distinctBy { normalizeNumber(it.second) }

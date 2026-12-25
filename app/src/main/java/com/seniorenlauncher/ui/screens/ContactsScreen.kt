@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.rememberAsyncImagePainter
 import com.seniorenlauncher.LauncherApp
 import com.seniorenlauncher.R
+import com.seniorenlauncher.remote.MaintenanceParsing
 import com.seniorenlauncher.data.model.QuickContact
 import com.seniorenlauncher.ui.components.BigButton
 import com.seniorenlauncher.ui.components.ScreenHeader
@@ -67,7 +68,8 @@ fun ContactsScreen(onBack: () -> Unit) {
     val rest = buildList {
         saved.filter { it.photoUri.isNullOrBlank() }
             .forEach { add(DeviceContact(it.name, it.phoneNumber, null)) }
-        addAll(deviceContacts)
+        // The same number may be spelled with or without the country code there.
+        addAll(deviceContacts.filter { entry -> saved.none { MaintenanceParsing.sameNumber(it.phoneNumber, entry.number) } })
     }.filter { normalizeNumber(it.number).isNotEmpty() && normalizeNumber(it.number) !in featuredNumbers }
         .distinctBy { normalizeNumber(it.number) }
 
