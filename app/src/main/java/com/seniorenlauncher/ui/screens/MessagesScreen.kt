@@ -2,7 +2,8 @@ package com.seniorenlauncher.ui.screens
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.provider.ContactsContract
+import com.seniorenlauncher.LauncherApp
+import kotlinx.coroutines.flow.first
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
@@ -389,17 +390,11 @@ fun NewMessageScreen(onContactSelected: (String, String) -> Unit) {
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
-            val list = mutableListOf<Pair<String, String>>()
-            context.contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, null, null, null, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC")?.use { cursor ->
-                val nIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
-                val pIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
-                while (cursor.moveToNext()) {
-                    val name = cursor.getString(nIdx) ?: context.getString(R.string.contact_unknown)
-                    val phone = cursor.getString(pIdx) ?: ""
-                    list.add(name to phone)
-                }
-            }
-            contacts = list.distinctBy { it.second.replace(" ", "") }
+            val saved = LauncherApp.instance.database.contactDao().getAll().first().map { it.name to it.phoneNumber }
+            val device = fetchAllDeviceContacts(context).map { it.name to it.number }
+            contacts = (saved + device)
+                .filter { normalizeNumber(it.second).isNotEmpty() }
+                .distinctBy { normalizeNumber(it.second) }
         }
     }
 

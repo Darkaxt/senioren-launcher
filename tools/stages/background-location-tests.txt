@@ -1,0 +1,3 @@
+background-location
+L1,L2
+Declare background location so locate, reports and fall alarms have a position with the screen off, and list contacts even when none has a photo, version 0.8.9

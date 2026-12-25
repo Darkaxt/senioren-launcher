@@ -54,11 +54,10 @@ fun PermissionsSetupScreen(onNext: () -> Unit, isSenior: Boolean = false) {
     val categories = remember(isSenior) {
         val list = mutableListOf<PermissionCategory>()
         
-        // ACCESS_BACKGROUND_LOCATION is deliberately NOT requested here. It is not declared in the
-        // manifest, so the system always returns false for it, which made this step impossible to
-        // complete: the "granted" branch was unreachable and only the skip button advanced the wizard.
-        // SOS location is covered by foreground location plus FOREGROUND_SERVICE_LOCATION. Android also
-        // requires background location to be requested in its own separate step, never bundled here.
+        // ACCESS_BACKGROUND_LOCATION is deliberately NOT requested here: Android refuses it when it is
+        // bundled with other permissions, which made this step impossible to complete. Whoever
+        // prepares the phone grants it, by adb or in Settings ("allow all the time"). Without it a
+        // position is available only while the launcher is on the screen.
         val locationPermissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             locationPermissions.add(Manifest.permission.FOREGROUND_SERVICE_LOCATION)

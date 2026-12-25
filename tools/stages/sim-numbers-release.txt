@@ -1,0 +1,3 @@
+sim-numbers-release
+L3
+Signed release without the operator service numbers in her lists, no further source changes

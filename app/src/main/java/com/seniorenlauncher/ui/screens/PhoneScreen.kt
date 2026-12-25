@@ -256,7 +256,8 @@ fun fetchAllDeviceContacts(context: Context): List<DeviceContact> {
                 ContactsContract.CommonDataKinds.Phone.NUMBER,
                 ContactsContract.CommonDataKinds.Phone.PHOTO_URI
             ),
-            null,
+            // The operator's service numbers, read from the SIM card, are not people.
+            "${ContactsContract.RawContacts.ACCOUNT_TYPE} IS NULL OR ${ContactsContract.RawContacts.ACCOUNT_TYPE} != 'SDN Account'",
             null,
             "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC"
         )?.use { cursor ->

@@ -117,9 +117,9 @@ fun ContactsScreen(onBack: () -> Unit) {
                         modifier = Modifier.padding(top = 8.dp)
                     )
                 }
-                items(rest, key = { "row-${normalizeNumber(it.number)}" }) { entry ->
-                    AddressBookRow(entry = entry, onCall = { makeDirectCall(context, entry.number) })
-                }
+            }
+            items(rest, key = { "row-${normalizeNumber(it.number)}" }) { entry ->
+                AddressBookRow(entry = entry, onCall = { makeDirectCall(context, entry.number) })
             }
         }
     }

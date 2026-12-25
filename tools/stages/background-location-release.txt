@@ -1,0 +1,3 @@
+background-location-release
+L1,L2
+Signed release of the background-location source, no further source changes
