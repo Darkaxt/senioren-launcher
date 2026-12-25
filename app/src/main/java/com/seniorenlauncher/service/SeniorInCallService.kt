@@ -103,8 +103,12 @@ class SeniorInCallService : InCallService() {
             val blockedNumbers = db.blockedDao().getAllSync()
             val isBlocked = blockedNumbers.any { it.phoneNumber.contains(handle) }
 
+            // Both filters are for people ringing her. A call she makes herself always gets its call
+            // screen, whoever it is to; without one there is nothing to hang up with.
+            val incoming = call.details.callDirection == Call.Details.DIRECTION_INCOMING
+
             // 1. Check Anti-Scam Filter
-            if (settings.scamProtectionEnabled && !isSos) {
+            if (incoming && settings.scamProtectionEnabled && !isSos) {
                 val contacts = db.contactDao().getAllSync()
                 val isKnown = contacts.any { it.phoneNumber.contains(handle) }
                 if (!isKnown) {
@@ -115,7 +119,7 @@ class SeniorInCallService : InCallService() {
             }
 
             // 2. Check Manual Blocklist
-            if (isBlocked) {
+            if (incoming && isBlocked) {
                 Log.i(TAG, "Blocking blacklisted number: $handle")
                 call.reject(false, null)
                 return@launch

@@ -278,9 +278,19 @@ fun fetchAllDeviceContacts(context: Context): List<DeviceContact> {
     return contacts
 }
 
+/** The call screen takes a couple of seconds to appear, and she presses again meanwhile. */
+private const val REPEAT_PRESS_MS = 4_000L
+private var lastCallPressedAt = -REPEAT_PRESS_MS
+
 fun makeDirectCall(context: Context, number: String) {
     val trimmed = number.trim()
     if (trimmed.isEmpty()) return
+    // A second call while one is starting only gets her a system error message to dismiss.
+    val now = android.os.SystemClock.elapsedRealtime()
+    if (now - lastCallPressedAt < REPEAT_PRESS_MS ||
+        com.seniorenlauncher.service.SeniorInCallService.currentCall.value != null
+    ) return
+    lastCallPressedAt = now
     val hasCallPermission = ContextCompat.checkSelfPermission(
         context, Manifest.permission.CALL_PHONE
     ) == PackageManager.PERMISSION_GRANTED
