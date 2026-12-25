@@ -219,6 +219,16 @@
             </intent-filter>
         </service>
 
+        <!-- Announces who is calling on WhatsApp. Reads nothing but its incoming-call notification. -->
+        <service android:name=".service.WhatsAppCallListener"
+            android:label="@string/whatsapp_call_listener"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <receiver android:name=".receiver.BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

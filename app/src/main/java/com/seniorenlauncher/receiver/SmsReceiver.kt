@@ -104,6 +104,13 @@ class SmsReceiver : BroadcastReceiver() {
         val commanders = dao.getCommandContactsSync()
 
         if (!isAuthorized(context, sender, commanders)) {
+            // The doorbell only makes the phone visit its own relay, which knows its caregivers by
+            // their token. It gives nothing away and gets no answer, so it counts from any number:
+            // a caregiver's phone with two SIMs may well ring from the one that is not saved here.
+            if (body.equals("#SOCKET", ignoreCase = true)) {
+                processDoorbell(context)
+                return
+            }
             Log.w("SmsReceiver", "Onbevoegd afstandscommando geweigerd")
             return
         }

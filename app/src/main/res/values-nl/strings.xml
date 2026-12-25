@@ -874,6 +874,7 @@
     <string name="weather_advice_good_day">Een goede dag om naar buiten te gaan.</string>
     <string name="incall_announce">%1$s belt u.</string>
     <string name="incall_announce_unknown">U wordt gebeld.</string>
+    <string name="whatsapp_call_listener">Zeggen wie er via WhatsApp belt</string>
     <!-- Remote maintenance (docs/REMOTE_MAINTENANCE.md) -->
     <string name="sms_reply_unknown_command">❌ Onbekend commando</string>
     <string name="sms_reply_maint_failed">❌ Dat is niet gelukt</string>
