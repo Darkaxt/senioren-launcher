@@ -1,0 +1,3 @@
+torch-memory-release
+L8
+Signed release that stops the lid app from switching the torch back on, no further source changes

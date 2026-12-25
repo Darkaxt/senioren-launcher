@@ -70,6 +70,8 @@
         <package android:name="com.carriez.flutter_hbb" />
         <!-- Needed to see whether WhatsApp is installed and to address its contact actions. -->
         <package android:name="com.whatsapp" />
+        <!-- The lid app, whose stored torch state TorchMemory clears. -->
+        <package android:name="com.emporia.emporiaapprebuild" />
         <!-- So the on-device recogniser behind the microphone dome can be resolved at all. -->
         <intent>
             <action android:name="android.speech.RecognitionService" />

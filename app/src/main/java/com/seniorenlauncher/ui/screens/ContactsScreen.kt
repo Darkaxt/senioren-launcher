@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.sp
 import coil.compose.rememberAsyncImagePainter
 import com.seniorenlauncher.LauncherApp
 import com.seniorenlauncher.R
-import com.seniorenlauncher.remote.MaintenanceParsing
 import com.seniorenlauncher.data.model.QuickContact
 import com.seniorenlauncher.ui.components.BigButton
 import com.seniorenlauncher.ui.components.ScreenHeader
@@ -44,8 +43,8 @@ import kotlinx.coroutines.withContext
  * Familia: the people she calls.
  *
  * The saved contacts that have a photo each get a whole page of their own — her picture, then the
- * two things she can do with that person — and she moves between them by scrolling down. The rest
- * of the address book follows as a plain large list. The screen is read-only on purpose: contacts
+ * two things she can do with that person — and she moves between them by scrolling down. The other
+ * saved contacts follow as a plain large list. The screen is read-only on purpose: contacts
  * are added and edited by the caregiver, in Settings behind the PIN, so there is nothing here she
  * can delete or rearrange by accident.
  */
@@ -55,22 +54,14 @@ fun ContactsScreen(onBack: () -> Unit) {
     val dao = remember { LauncherApp.instance.database.contactDao() }
     val saved by dao.getAll().collectAsState(initial = emptyList())
 
-    var deviceContacts by remember { mutableStateOf<List<DeviceContact>>(emptyList()) }
-    LaunchedEffect(Unit) {
-        deviceContacts = withContext(Dispatchers.IO) { fetchAllDeviceContacts(context) }
-    }
-
     val featured = saved.filter { !it.photoUri.isNullOrBlank() }.sortedBy { it.sortOrder }
     val featuredNumbers = featured.map { normalizeNumber(it.phoneNumber) }.toSet()
 
-    // Everyone else: saved contacts without a photo first, then the device address book, each
-    // number only once.
-    val rest = buildList {
-        saved.filter { it.photoUri.isNullOrBlank() }
-            .forEach { add(DeviceContact(it.name, it.phoneNumber, null)) }
-        // The same number may be spelled with or without the country code there.
-        addAll(deviceContacts.filter { entry -> saved.none { MaintenanceParsing.sameNumber(it.phoneNumber, entry.number) } })
-    }.filter { normalizeNumber(it.number).isNotEmpty() && normalizeNumber(it.number) !in featuredNumbers }
+    // Everyone else she has saved. Not the phone's own address book: the SIM card and WhatsApp
+    // write entries there that nobody chose for her.
+    val rest = saved.filter { it.photoUri.isNullOrBlank() }
+        .map { DeviceContact(it.name, it.phoneNumber, null) }
+        .filter { normalizeNumber(it.number).isNotEmpty() && normalizeNumber(it.number) !in featuredNumbers }
         .distinctBy { normalizeNumber(it.number) }
 
     Column(

@@ -25,8 +25,8 @@ android {
         applicationId = "com.seniorenlauncher"
         minSdk = 26
         targetSdk = 36
-        versionCode = 20
-        versionName = "0.8.13"
+        versionCode = 22
+        versionName = "0.8.15"
         // No self-update in this fork. Upstream's updater fetches the original author's GitHub
         // releases, signed with another key, and would put install prompts on her screen and send
         // her phone to a server outside the family's premises. Updates come from the family.

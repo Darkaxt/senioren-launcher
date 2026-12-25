@@ -245,7 +245,7 @@ fun isNumberMatch(num1: String, num2: String): Boolean {
     return n1.takeLast(shortest) == n2.takeLast(shortest)
 }
 
-/** The device address book, used by Familia for the people who are not on a page of their own. */
+/** The device address book, for the caregivers' app. Her own screens show only saved contacts. */
 fun fetchAllDeviceContacts(context: Context): List<DeviceContact> {
     val contacts = mutableListOf<DeviceContact>()
     try {
@@ -256,8 +256,9 @@ fun fetchAllDeviceContacts(context: Context): List<DeviceContact> {
                 ContactsContract.CommonDataKinds.Phone.NUMBER,
                 ContactsContract.CommonDataKinds.Phone.PHOTO_URI
             ),
-            // The operator's service numbers, read from the SIM card, are not people.
-            "${ContactsContract.RawContacts.ACCOUNT_TYPE} IS NULL OR ${ContactsContract.RawContacts.ACCOUNT_TYPE} != 'SDN Account'",
+            // The operator's service numbers, read from the SIM card, are not people, and WhatsApp
+            // only repeats entries that are already here.
+            "${ContactsContract.RawContacts.ACCOUNT_TYPE} IS NULL OR ${ContactsContract.RawContacts.ACCOUNT_TYPE} NOT IN ('SDN Account', 'com.whatsapp')",
             null,
             "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC"
         )?.use { cursor ->

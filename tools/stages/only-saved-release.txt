@@ -1,0 +1,3 @@
+only-saved-release
+L3
+Signed release that lists only her saved contacts, no further source changes

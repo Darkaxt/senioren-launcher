@@ -108,6 +108,7 @@ object CoverState {
             override fun onReceive(ctx: Context?, intent: Intent?) {
                 val action = intent?.action ?: return
                 broadcastsObserved = true
+                ctx?.let { TorchMemory.onLidMoved(it) }
                 val closed = readHallState(intent)
                 if (closed == null) {
                     // Log the whole payload once rather than guessing: the extra's name and sense

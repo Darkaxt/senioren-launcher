@@ -13,6 +13,7 @@ import com.seniorenlauncher.remote.RemoteConfig
 import com.seniorenlauncher.remote.RemoteWorker
 import com.seniorenlauncher.service.CoverOverlay
 import com.seniorenlauncher.service.CoverState
+import com.seniorenlauncher.service.TorchMemory
 import com.seniorenlauncher.service.QuietZone
 import com.seniorenlauncher.service.QuietZoneWorker
 import com.seniorenlauncher.service.VolumeGuard
@@ -117,6 +118,7 @@ class LauncherApp : Application() {
         // Remembered first, then the live broadcasts: a reboot with the cover shut has to show her
         // something readable without waiting for the cover to be moved.
         CoverState.restore(this)
+        TorchMemory.register(this)
         CoverState.register(this)
         CoroutineScope(Dispatchers.Main).launch {
             CoverState.closed.collect { closed ->
