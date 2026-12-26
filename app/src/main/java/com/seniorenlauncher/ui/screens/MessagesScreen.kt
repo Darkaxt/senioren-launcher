@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.seniorenlauncher.R
+import com.seniorenlauncher.util.PhoneNumbers
 import com.seniorenlauncher.data.model.Conversation
 import com.seniorenlauncher.data.model.SmsMessage
 import com.seniorenlauncher.ui.components.ScreenHeader
@@ -391,9 +392,9 @@ fun NewMessageScreen(onContactSelected: (String, String) -> Unit) {
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
             val saved = LauncherApp.instance.database.contactDao().getAll().first().map { it.name to it.phoneNumber }
-            contacts = saved
-                .filter { normalizeNumber(it.second).isNotEmpty() }
-                .distinctBy { normalizeNumber(it.second) }
+            contacts = PhoneNumbers.onePerNumber(
+                saved, canonical = { PhoneNumbers.canonical(it.second, context) }, preferred = { true }
+            )
         }
     }
 

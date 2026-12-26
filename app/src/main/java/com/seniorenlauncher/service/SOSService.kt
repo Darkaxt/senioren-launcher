@@ -5,23 +5,18 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.location.Location
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
-import android.telephony.SmsManager
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
-import com.google.android.gms.location.LocationServices
-import com.google.android.gms.location.Priority
 import com.seniorenlauncher.LauncherApp
 import android.telecom.Call
 import com.seniorenlauncher.R
-import com.seniorenlauncher.data.model.QuickContact
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.tasks.await
 
 class SOSService : Service() {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -40,6 +35,11 @@ class SOSService : Service() {
          */
         const val EXTRA_SMS_ONLY = "sms_only"
 
+        /** When this service last began, in elapsed time. */
+        @Volatile
+        var lastStartAt = 0L
+            private set
+
         /** How long to wait for the outgoing call to reach the telecom stack at all. */
         private const val CALL_APPEAR_TIMEOUT_MS = 10_000L
         /** How long one contact may ring before the chain moves on to the next one. */
@@ -49,6 +49,7 @@ class SOSService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartAt = SystemClock.elapsedRealtime()
         smsOnly = intent?.getBooleanExtra(EXTRA_SMS_ONLY, false) == true
         val notification = NotificationCompat.Builder(this, LauncherApp.CH_SOS)
             .setContentTitle(getString(R.string.sos_notification_title))
@@ -61,7 +62,7 @@ class SOSService : Service() {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             val specialUse = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            if (hasLocationPermission()) {
+            if (SosMessage.hasLocationPermission(this)) {
                 try {
                     startForeground(1001, notification, specialUse or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
                 } catch (e: SecurityException) {
@@ -101,49 +102,17 @@ class SOSService : Service() {
             return
         }
 
-        // 1. Locatie ophalen
-        val location = try {
-            withTimeoutOrNull(5_000) { getLocation() }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(tag, "Fout bij ophalen locatie", e)
-            null
-        }
-
-        val mapsUrl = location?.let { "https://www.google.com/maps?q=${it.latitude},${it.longitude}" }
-        // The recipients are her sons in Spain, so the alert is in Spanish.
-        val message = if (mapsUrl != null) {
-            getString(R.string.sos_sms_with_location, mapsUrl)
-        } else {
-            getString(R.string.sos_sms_no_location)
-        }
-
-        // 2. SMS versturen naar alle SOS contacten
-        val smsManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            context.getSystemService(SmsManager::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            SmsManager.getDefault()
-        }
-        
-        sosContacts.forEach { contact ->
-            try {
-                smsManager?.sendTextMessage(contact.phoneNumber, null, message, null, null)
-            } catch (e: Exception) {
-                Log.e(tag, "SOS-sms kon niet worden verzonden: ${e.javaClass.simpleName}")
-            }
-        }
+        SosMessage.send(context, sosContacts)
 
         if (smsOnly) {
             Log.i(tag, "SOS sent by SMS only; not ringing anybody")
             return
         }
 
-        // 3. Speaker first, so whoever picks up is audible wherever the phone is lying.
+        // Speaker first, so whoever picks up is audible wherever the phone is lying.
         SeniorInCallService.setForceSpeaker(true)
 
-        // 4. Call the emergency contacts in their saved order until one of them actually answers.
+        // Call the emergency contacts in their saved order until one of them actually answers.
         // Upstream only ever dialled the first one and gave up if nobody picked up.
         for (contact in sosContacts) {
             makeEmergencyCall(contact.phoneNumber)
@@ -191,29 +160,6 @@ class SOSService : Service() {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             startActivity(intent)
-        }
-    }
-
-    private fun hasLocationPermission(): Boolean =
-        ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED ||
-            ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED
-
-    private suspend fun getLocation(): Location? {
-        if (!hasLocationPermission()) return null
-
-        val fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
-        return try {
-            val lastLocation = fusedLocationClient.lastLocation.await()
-            if (lastLocation != null && (System.currentTimeMillis() - lastLocation.time) < 60_000) {
-                lastLocation
-            } else {
-                fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null).await()
-            }
-        } catch (e: SecurityException) {
-            Log.w(tag, "Android heeft het ophalen van locatie geweigerd", e)
-            null
         }
     }
 

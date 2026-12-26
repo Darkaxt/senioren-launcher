@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The shut cover: what is shown in the window and what is said. Shown strings are upper case
+         because they are read through it; spoken ones are spelled properly for the voice. -->
+    <string name="cover_missed_from">PERDIDA %1$s %2$s</string>
+    <string name="cover_spoken_time">Son las %1$s.</string>
+    <string name="cover_spoken_no_missed">No tienes ninguna llamada perdida.</string>
+    <string name="cover_spoken_missed_one">%1$s te ha llamado %2$s.</string>
+    <string name="cover_spoken_missed_many">Tienes %1$d llamadas perdidas. La ultima de %2$s, %3$s.</string>
+    <string name="cover_ago_moment">hace un momento</string>
+    <string name="cover_ago_minute">hace un minuto</string>
+    <string name="cover_ago_minutes">hace %1$d minutos</string>
+    <string name="cover_ago_hour">hace una hora</string>
+    <string name="cover_ago_hours">hace %1$d horas</string>
+    <string name="cover_ago_day">ayer</string>
+    <string name="cover_ago_days">hace %1$d dias</string>
+    <string name="cover_ago_short_moment">AHORA</string>
+    <string name="cover_ago_short_minutes">HACE %1$d MIN</string>
+    <string name="cover_ago_short_hours">HACE %1$d H</string>
+    <string name="cover_ago_short_days">HACE %1$d D</string>
+    <string name="cover_voice_prompt">DIME</string>
+    <string name="cover_voice_prompt_spoken">Dime.</string>
+    <string name="cover_voice_listening">ESCUCHANDO</string>
+    <string name="cover_call_from">LLAMA %1$s</string>
+    <string name="cover_call_unknown">TE LLAMAN</string>
+    <string name="cover_call_talking">HABLANDO</string>
+    <string name="cover_voice_calling">LLAMANDO A %1$s</string>
+    <string name="cover_voice_calling_spoken">Llamando a %1$s.</string>
+    <string name="cover_voice_not_understood">NO TE HE ENTENDIDO</string>
+    <string name="cover_voice_not_understood_spoken">No te he entendido.</string>
+    <string name="cover_voice_heard_nothing">NO TE HE OIDO</string>
+    <string name="cover_voice_heard_nothing_spoken">No te he oído.</string>
+    <string name="cover_voice_which_one">HAY VARIOS: %1$s</string>
+    <string name="cover_voice_which_one_spoken">Hay varios: %1$s.</string>
+    <string name="cover_voice_unavailable">AHORA NO PUEDO ESCUCHARTE</string>
+    <string name="cover_voice_unavailable_spoken">Ahora no puedo escucharte.</string>
+    <string name="cover_voice_call_failed">NO HE PODIDO LLAMAR</string>
+    <string name="cover_voice_call_failed_spoken">No he podido llamar.</string>
+    <string name="cover_voice_weather_looking">MIRANDO EL TIEMPO</string>
+    <string name="cover_voice_weather_failed">NO HE PODIDO MIRAR EL TIEMPO</string>
+    <string name="cover_voice_weather_failed_spoken">No he podido mirar el tiempo.</string>
+    <string name="cover_fall_countdown">¿SE HA CAÍDO?
+%1$d
+TOQUE</string>
+</resources>

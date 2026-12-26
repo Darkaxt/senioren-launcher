@@ -26,6 +26,11 @@ object Speaker {
 
     private var tts: TextToSpeech? = null
     private var ready = false
+
+    /** True once a voice is chosen that never sends what it says to a server. */
+    @Volatile
+    var isPrivate = false
+        private set
     private var appContext: Context? = null
     private var focusRequest: AudioFocusRequest? = null
     private val pending = ArrayDeque<Utterance>()
@@ -92,11 +97,8 @@ object Speaker {
      */
     fun say(text: String, interrupt: Boolean = true, onDone: (() -> Unit)? = null) {
         if (text.isBlank()) return
-        // Written down because the person this phone speaks to cannot report back what it said. A
-        // wrong sentence -- an outgoing call announced as "te ha llamado", a word mispronounced
-        // because its accents were stripped for the cover window -- is otherwise only findable by
-        // standing next to her and listening, which is a slow way to find a bug in another country.
-        Log.i(TAG, "saying: $text")
+        // That it spoke, not what it said: the sentence can name whoever is calling her.
+        Log.i(TAG, "saying ${text.length} characters")
         val utterance = Utterance(text, interrupt, onDone)
         if (!ready) {
             // Spoken as soon as the engine reports in. Only the most recent few matter.
@@ -155,7 +157,7 @@ object Speaker {
             return
         }
         Log.i(TAG, "voice: ${best.name} (${best.locale}, quality ${best.quality})")
-        engine.voice = best
+        isPrivate = engine.setVoice(best) == TextToSpeech.SUCCESS
     }
 
     /**
@@ -201,6 +203,7 @@ object Speaker {
         tts?.shutdown()
         tts = null
         ready = false
+        isPrivate = false
         onCurrentDone = null
         releaseAudio()
         pending.clear()

@@ -3,6 +3,7 @@ package com.seniorenlauncher.util
 import android.content.ContentProviderOperation
 import android.content.ContentUris
 import android.content.Context
+import android.os.Build
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.ContactsContract.CommonDataKinds.StructuredName
@@ -15,7 +16,8 @@ import com.seniorenlauncher.data.model.QuickContact
  *
  * WhatsApp only recognises, and only offers calls to, people in the system address book (see
  * [WhatsAppActions]). The launcher's list stays the one that counts. Only entries carrying our own
- * source id are ever touched, so whatever else is in the address book is left alone.
+ * source id in the phone's local account are ever touched, so whatever else is in the address book,
+ * a synchronised copy of ours included, is left alone.
  */
 object AddressBookMirror {
     private const val PREFIX = "senioren-launcher:"
@@ -24,6 +26,13 @@ object AddressBookMirror {
     private fun sourceId(contact: QuickContact) =
         "$PREFIX${contact.id}:${contact.name}:${contact.phoneNumber}"
 
+    /** Our rows are written without an account; some makers store that as a named local one. */
+    private fun isLocal(context: Context, type: String?, name: String?): Boolean {
+        if (type == null && name == null) return true
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            type == RawContacts.getLocalAccountType(context) && name == RawContacts.getLocalAccountName(context)
+    }
+
     fun sync(context: Context, contacts: List<QuickContact>) {
         try {
             val wanted = contacts.filter { it.phoneNumber.isNotBlank() }.associateBy { sourceId(it) }
@@ -31,13 +40,18 @@ object AddressBookMirror {
             val operations = ArrayList<ContentProviderOperation>()
             context.contentResolver.query(
                 RawContacts.CONTENT_URI,
-                arrayOf(RawContacts._ID, RawContacts.SOURCE_ID),
+                arrayOf(
+                    RawContacts._ID, RawContacts.SOURCE_ID, RawContacts.ACCOUNT_TYPE, RawContacts.ACCOUNT_NAME
+                ),
                 "${RawContacts.SOURCE_ID} LIKE ? AND ${RawContacts.DELETED} = 0",
                 arrayOf("$PREFIX%"),
                 null
             )?.use { cursor ->
                 while (cursor.moveToNext()) {
                     val source = cursor.getString(1)
+                    // LIKE ignores case and reads "_" as any letter; the marker is exact.
+                    if (!source.startsWith(PREFIX)) continue
+                    if (!isLocal(context, cursor.getString(2), cursor.getString(3))) continue
                     if (source !in wanted || !present.add(source)) {
                         operations += ContentProviderOperation.newDelete(
                             ContentUris.withAppendedId(RawContacts.CONTENT_URI, cursor.getLong(0))

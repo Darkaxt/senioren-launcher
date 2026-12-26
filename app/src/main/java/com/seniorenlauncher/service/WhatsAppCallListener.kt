@@ -13,11 +13,12 @@ import com.seniorenlauncher.util.WhatsAppActions
  * Notices a WhatsApp call coming in, so its caller is announced like any other.
  *
  * WhatsApp does not tell the phone app about its calls; its notification is the only sign of one.
- * Android's access is to every notification, so this looks at nothing but WhatsApp's incoming-call
- * one, takes the caller's name from it, and keeps and sends nothing. Messages are never read.
+ * Android's access is to every notification, so this looks at nothing but WhatsApp's call one,
+ * takes the caller's name from it, and keeps, logs and sends nothing. Messages are never read.
  *
  * The same notification carries the answer and hang-up buttons, which is what lets the green and
- * red domes of the shut cover work for these calls.
+ * red domes of the shut cover work for these calls. Without usable buttons the domes stay with
+ * emporia.
  */
 class WhatsAppCallListener : NotificationListenerService() {
     @Volatile
@@ -29,23 +30,40 @@ class WhatsAppCallListener : NotificationListenerService() {
         if (sbn == null || sbn.packageName != WhatsAppActions.PACKAGE) return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         val notification = sbn.notification
-        if (notification.category != Notification.CATEGORY_CALL) return
+        if (notification.category != Notification.CATEGORY_CALL) {
+            // The call's own notification has turned into something else, a missed call for one.
+            if (sbn.key == current) endCall()
+            return
+        }
         val extras = notification.extras
-        @Suppress("DEPRECATION")
-        val caller = (extras.getParcelable<Person>(Notification.EXTRA_CALL_PERSON)?.name
-            ?: extras.getCharSequence(Notification.EXTRA_TITLE))?.toString()?.takeIf { it.isNotBlank() }
+        val type = extras.getInt(Notification.EXTRA_CALL_TYPE, 0)
         val answer = action(notification, Notification.EXTRA_ANSWER_INTENT, ANSWER)
         val hangUp = action(notification, Notification.EXTRA_DECLINE_INTENT, HANG_UP)
             ?: action(notification, Notification.EXTRA_HANG_UP_INTENT, HANG_UP)
-        if (current != sbn.key || (answer == null) != (ringing == null)) {
-            Log.i(TAG, "call: type ${extras.getInt(Notification.EXTRA_CALL_TYPE, 0)}, " +
-                "buttons ${notification.actions?.map { it.title }}, answer ${answer != null}, hang up ${hangUp != null}")
+        val incoming = answer != null || type == Notification.CallStyle.CALL_TYPE_INCOMING
+        if (!incoming && hangUp == null) {
+            // Nothing to press and nobody ringing: not a call she can do anything about.
+            if (sbn.key == current) endCall()
+            return
         }
-        current = sbn.key
-        CoverOverlay.showCall(this, CoverOverlay.AppCall(caller, answer, hangUp))
-        if (answer == null) {
+
+        if (sbn.key != current) {
+            // Another notification has taken the call over, or it is another call.
+            ringing = null
+            current = sbn.key
+            Log.i(TAG, "call: type $type, answer ${answer != null}, hang up ${hangUp != null}")
+        }
+        @Suppress("DEPRECATION")
+        val caller = (extras.getParcelable<Person>(Notification.EXTRA_CALL_PERSON)?.name
+            ?: extras.getCharSequence(Notification.EXTRA_TITLE))?.toString()?.takeIf { it.isNotBlank() }
+
+        val usable = hangUp != null && (!incoming || answer != null)
+        if (usable) CoverOverlay.showCall(this, CoverOverlay.AppCall(caller, answer, hangUp))
+        else CoverOverlay.clearCall(this)
+
+        if (!incoming) {
             // The same notification turns into the ongoing call once it is answered.
-            if (sbn.key == ringing) ringing = null
+            ringing = null
             return
         }
         // It is posted again and again while it rings.
@@ -59,7 +77,10 @@ class WhatsAppCallListener : NotificationListenerService() {
         @Suppress("DEPRECATION")
         val styled = notification.extras.getParcelable<PendingIntent>(extra)
         return styled ?: notification.actions
-            ?.firstOrNull { it.title != null && label.containsMatchIn(it.title) }?.actionIntent
+            ?.firstOrNull {
+                // A button that asks for text is a reply, whatever it is called.
+                it.title != null && it.remoteInputs.isNullOrEmpty() && label.matches(it.title.trim())
+            }?.actionIntent
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
@@ -75,9 +96,18 @@ class WhatsAppCallListener : NotificationListenerService() {
 
     override fun onListenerDisconnected() = endCall()
 
-    private companion object {
-        const val TAG = "WhatsAppCall"
-        val ANSWER = Regex("contest|respond|acept|answer|accept|opnemen|beantwoord", RegexOption.IGNORE_CASE)
-        val HANG_UP = Regex("rechaz|colgar|finaliz|declin|reject|hang|end|weiger|ophang", RegexOption.IGNORE_CASE)
+    internal companion object {
+        private const val TAG = "WhatsAppCall"
+
+        private const val CALL = "(?: (?:la |de )?(?:llamada|videollamada|call|video call|oproep|gesprek))?"
+
+        /** Whole labels: "Responder con mensaje" answers nobody, and "Send" is not "End". */
+        val ANSWER = Regex(
+            "(?:contestar|responder|aceptar|answer|accept|opnemen|beantwoorden)$CALL", RegexOption.IGNORE_CASE
+        )
+        val HANG_UP = Regex(
+            "(?:rechazar|colgar|finalizar|terminar|decline|reject|hang up|end|weigeren|ophangen)$CALL",
+            RegexOption.IGNORE_CASE
+        )
     }
 }

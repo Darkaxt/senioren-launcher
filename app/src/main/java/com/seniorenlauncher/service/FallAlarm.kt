@@ -7,6 +7,7 @@ import android.media.AudioManager
 import android.media.Ringtone
 import android.media.RingtoneManager
 import android.os.Build
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.util.Log
@@ -51,6 +52,9 @@ object FallAlarm {
 
     private const val TAG = "FallAlarm"
 
+    /** Long enough for a service that did start to have said so. */
+    private const val SERVICE_START_MS = 3_000L
+
     /** Said out loud at these marks, so she is not counted down to silently. */
     private val SPOKEN_AT = setOf(30, 20, 10, 5, 3, 2, 1)
 
@@ -76,6 +80,8 @@ object FallAlarm {
             }.getOrDefault(30).coerceIn(10, 300)
 
             _secondsLeft.value = seconds
+            // Before our own first word, or the end of the announcement would cut it off.
+            CallAnnouncer.cancel(app)
             startNoise(app)
             show(app, seconds)
             Speaker.say(app.getString(R.string.fall_spoken_opening))
@@ -111,12 +117,35 @@ object FallAlarm {
         _secondsLeft.value = null
         CoverOverlay.clearFall()
         Speaker.say(app.getString(R.string.fall_spoken_sending))
-        runCatching {
-            app.startForegroundService(
+        val asked = SystemClock.elapsedRealtime()
+        try {
+            val started = app.startForegroundService(
                 Intent(app, SOSService::class.java).putExtra(SOSService.EXTRA_SMS_ONLY, true)
             )
-        }.onFailure { Log.e(TAG, "could not start the SOS service", it) }
+            if (started == null) sendWithoutService(app)
+        } catch (e: IllegalStateException) {
+            // Android refuses services started from the background this way.
+            Log.e(TAG, "the SOS service was refused; sending from here", e)
+            sendWithoutService(app)
+        } catch (e: SecurityException) {
+            Log.e(TAG, "the SOS service was forbidden; sending from here", e)
+            sendWithoutService(app)
+        } catch (e: RuntimeException) {
+            // It may have started all the same. Look first, so her family is not told twice.
+            Log.e(TAG, "unclear whether the SOS service started", e)
+            scope.launch {
+                delay(SERVICE_START_MS)
+                if (SOSService.lastStartAt < asked) sendWithoutService(app)
+            }
+        }
         Log.i(TAG, "fall alarm sending the SMS ($why)")
+    }
+
+    private fun sendWithoutService(app: Context) {
+        scope.launch(Dispatchers.IO) {
+            runCatching { SosMessage.send(app, LauncherApp.instance.database.contactDao().getSosContactsSync()) }
+                .onFailure { Log.e(TAG, "the fall message could not be sent", it) }
+        }
     }
 
     /**

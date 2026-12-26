@@ -48,16 +48,13 @@ object ContactNames {
      * The name behind a number, as stored.
      *
      * The system address book on this handset is close to empty and she will never edit it, so the
-     * caregiver's own contact list is the one that actually has the family in it. Numbers are
-     * matched on their last nine digits, because the same person arrives as +34600000001,
-     * 0034600000001 or 600000001 depending on who dialled and how it was saved.
+     * caregiver's own contact list is the one that actually has the family in it. See [PhoneNumbers] for
+     * when two numbers are the same.
      */
     suspend fun forNumber(number: String?): String? {
-        val digits = number?.filter(Char::isDigit)?.takeLast(9).orEmpty()
-        if (digits.isEmpty()) return null
         return runCatching {
             LauncherApp.instance.database.contactDao().getAllSync()
-                .firstOrNull { it.phoneNumber.filter(Char::isDigit).takeLast(9) == digits }
+                .firstOrNull { PhoneNumbers.same(it.phoneNumber, number) }
                 ?.name
         }.getOrNull()
     }

@@ -98,7 +98,7 @@ object VolumeGuard {
         val currentMode = runCatching { am.ringerMode }.getOrNull()
         pinnedRingerMode = if (saved.contains(KEY_MODE)) saved.getInt(KEY_MODE, AudioManager.RINGER_MODE_NORMAL)
         else currentMode
-        val quiet = isQuiet()
+        val quiet = isQuiet
         for (stream in GUARDED) {
             val key = keyFor(stream)
             when {
@@ -162,7 +162,7 @@ object VolumeGuard {
         val wanted = volume.coerceIn(0, runCatching { am.getStreamMaxVolume(stream) }.getOrDefault(volume))
         pinned[stream] = wanted
         remember()
-        if (isQuiet() && stream in RINGER_COUPLED) return
+        if (isQuiet && stream in RINGER_COUPLED) return
         applying = true
         runCatching { am.setStreamVolume(stream, wanted, 0) }
             .onFailure { Log.w(TAG, "could not set stream $stream", it) }
@@ -201,8 +201,9 @@ object VolumeGuard {
         }.apply()
     }
 
-    private fun isQuiet(): Boolean =
-        pinnedRingerMode != null && pinnedRingerMode != AudioManager.RINGER_MODE_NORMAL
+    /** The phone was put on vibration or silent on purpose. */
+    val isQuiet: Boolean
+        get() = pinnedRingerMode != null && pinnedRingerMode != AudioManager.RINGER_MODE_NORMAL
 
     /**
      * Turn the ringer down while a caller's name is said, and back up after. It goes through the
@@ -230,10 +231,12 @@ object VolumeGuard {
                     runCatching { am.ringerMode = wanted }
                 }
             }
-            val quiet = isQuiet()
+            val quiet = isQuiet
             for ((stream, level) in pinned) {
+                // Both, because Android can tie the notification volume to the ringer's: one held
+                // low and the other high would push each other back and forth.
                 val wanted =
-                    if (ringerLowered && stream == AudioManager.STREAM_RING) minOf(1, level) else level
+                    if (ringerLowered && stream in RINGER_COUPLED) minOf(1, level) else level
                 if (quiet && stream in RINGER_COUPLED) continue
                 val current = runCatching { am.getStreamVolume(stream) }.getOrNull() ?: continue
                 if (current == wanted) continue

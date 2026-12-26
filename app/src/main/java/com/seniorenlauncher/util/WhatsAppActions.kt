@@ -3,7 +3,6 @@ package com.seniorenlauncher.util
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.provider.ContactsContract
 import android.util.Log
 
@@ -33,22 +32,42 @@ object WhatsAppActions {
         false
     }
 
-    /** Id of the WhatsApp [mimeType] row for whoever owns [phoneNumber], or null if there is none. */
+    /**
+     * Id of the WhatsApp [mimeType] row for exactly [phoneNumber], or null if there is none.
+     *
+     * By the number in the row itself, not by contact: one person in the address book can have
+     * several numbers, and the first of their rows may belong to another one.
+     */
     fun findActionRow(context: Context, phoneNumber: String, mimeType: String): Long? {
-        if (phoneNumber.isBlank() || !isInstalled(context)) return null
-        val contactId = findSystemContactId(context, phoneNumber) ?: return null
+        if (!isInstalled(context)) return null
+        val wanted = PhoneNumbers.canonical(phoneNumber, context) ?: return null
         return try {
             context.contentResolver.query(
                 ContactsContract.Data.CONTENT_URI,
-                arrayOf(ContactsContract.Data._ID),
-                "${ContactsContract.Data.CONTACT_ID} = ? AND ${ContactsContract.Data.MIMETYPE} = ?",
-                arrayOf(contactId.toString(), mimeType),
+                arrayOf(ContactsContract.Data._ID, ContactsContract.Data.DATA1, ContactsContract.Data.DATA3),
+                "${ContactsContract.Data.MIMETYPE} = ?",
+                arrayOf(mimeType),
                 null
-            )?.use { if (it.moveToFirst()) it.getLong(0) else null }
+            )?.use { rows ->
+                while (rows.moveToNext()) {
+                    val number = rowNumber(rows.getString(1), rows.getString(2))
+                    if (PhoneNumbers.canonical(number, context) == wanted) return rows.getLong(0)
+                }
+                null
+            }
         } catch (e: Exception) {
-            Log.w("WhatsAppActions", "data row lookup failed", e)
+            // Missing READ_CONTACTS, or a provider that refuses.
+            Log.w("WhatsAppActions", "data row lookup failed: ${e.javaClass.simpleName}")
             null
         }
+    }
+
+    /** The row's number: its account id ("34600000001@s.whatsapp.net"), else its visible label. */
+    internal fun rowNumber(account: String?, label: String?): String? {
+        val id = account?.substringBefore('@').orEmpty()
+        if (account?.endsWith("@s.whatsapp.net") == true && id.isNotEmpty() && id.all(Char::isDigit)) return "+$id"
+        val start = label?.indexOfFirst { it == '+' || it.isDigit() } ?: -1
+        return if (start >= 0) label?.substring(start) else null
     }
 
     /** Starts the WhatsApp action for the given data row id. Returns false if it could not start. */
@@ -62,23 +81,5 @@ object WhatsAppActions {
     } catch (e: Exception) {
         Log.w("WhatsAppActions", "could not start WhatsApp action", e)
         false
-    }
-
-    private fun findSystemContactId(context: Context, phoneNumber: String): Long? = try {
-        val lookup = Uri.withAppendedPath(
-            ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
-            Uri.encode(phoneNumber)
-        )
-        context.contentResolver.query(
-            lookup,
-            arrayOf(ContactsContract.PhoneLookup.CONTACT_ID),
-            null,
-            null,
-            null
-        )?.use { if (it.moveToFirst()) it.getLong(0) else null }
-    } catch (e: Exception) {
-        // Missing READ_CONTACTS, or a provider that refuses the lookup.
-        Log.w("WhatsAppActions", "phone lookup failed", e)
-        null
     }
 }

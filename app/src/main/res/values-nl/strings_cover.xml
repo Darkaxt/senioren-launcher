@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The shut cover: what is shown in the window and what is said. Shown strings are upper case
+         because they are read through it; spoken ones are spelled properly for the voice. -->
+    <string name="cover_missed_from">GEMIST %1$s %2$s</string>
+    <string name="cover_spoken_time">Het is %1$s.</string>
+    <string name="cover_spoken_no_missed">U heeft geen gemiste oproepen.</string>
+    <string name="cover_spoken_missed_one">%1$s heeft u %2$s gebeld.</string>
+    <string name="cover_spoken_missed_many">U heeft %1$d gemiste oproepen. De laatste van %2$s, %3$s.</string>
+    <string name="cover_ago_moment">net</string>
+    <string name="cover_ago_minute">een minuut geleden</string>
+    <string name="cover_ago_minutes">%1$d minuten geleden</string>
+    <string name="cover_ago_hour">een uur geleden</string>
+    <string name="cover_ago_hours">%1$d uur geleden</string>
+    <string name="cover_ago_day">gisteren</string>
+    <string name="cover_ago_days">%1$d dagen geleden</string>
+    <string name="cover_ago_short_moment">NU</string>
+    <string name="cover_ago_short_minutes">%1$d MIN</string>
+    <string name="cover_ago_short_hours">%1$d U</string>
+    <string name="cover_ago_short_days">%1$d D</string>
+    <string name="cover_voice_prompt">ZEG HET</string>
+    <string name="cover_voice_prompt_spoken">Zeg het maar.</string>
+    <string name="cover_voice_listening">IK LUISTER</string>
+    <string name="cover_call_from">%1$s BELT</string>
+    <string name="cover_call_unknown">U WORDT GEBELD</string>
+    <string name="cover_call_talking">IN GESPREK</string>
+    <string name="cover_voice_calling">IK BEL %1$s</string>
+    <string name="cover_voice_calling_spoken">Ik bel %1$s.</string>
+    <string name="cover_voice_not_understood">NIET BEGREPEN</string>
+    <string name="cover_voice_not_understood_spoken">Ik heb je niet begrepen.</string>
+    <string name="cover_voice_heard_nothing">NIETS GEHOORD</string>
+    <string name="cover_voice_heard_nothing_spoken">Ik heb niets gehoord.</string>
+    <string name="cover_voice_which_one">MEERDERE: %1$s</string>
+    <string name="cover_voice_which_one_spoken">Er zijn meerdere: %1$s.</string>
+    <string name="cover_voice_unavailable">NU KAN IK NIET LUISTEREN</string>
+    <string name="cover_voice_unavailable_spoken">Nu kan ik niet luisteren.</string>
+    <string name="cover_voice_call_failed">BELLEN MISLUKT</string>
+    <string name="cover_voice_call_failed_spoken">Bellen is mislukt.</string>
+    <string name="cover_voice_weather_looking">WEER OPHALEN</string>
+    <string name="cover_voice_weather_failed">WEER NIET GELUKT</string>
+    <string name="cover_voice_weather_failed_spoken">Het weer ophalen is niet gelukt.</string>
+</resources>

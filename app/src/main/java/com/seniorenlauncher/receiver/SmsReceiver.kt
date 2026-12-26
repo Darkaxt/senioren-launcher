@@ -3,36 +3,25 @@ package com.seniorenlauncher.receiver
 import android.Manifest
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.bluetooth.BluetoothAdapter
-import android.bluetooth.BluetoothManager
 import android.content.BroadcastReceiver
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.hardware.camera2.CameraManager
-import android.location.Location
-import android.media.AudioManager
 import android.net.Uri
-import android.net.wifi.WifiManager
-import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.os.StatFs
 import android.provider.CallLog
 import android.provider.CalendarContract
-import android.provider.Settings
 import android.provider.Telephony
 import android.telephony.PhoneNumberUtils
 import android.telephony.SmsManager
-import android.telephony.TelephonyManager
 import android.util.Log
 import com.seniorenlauncher.service.FallDetectionService
 import com.seniorenlauncher.remote.ContactMaintenance
 import com.seniorenlauncher.remote.PhoneState
 import com.seniorenlauncher.service.QuietZone
-import com.seniorenlauncher.service.VolumeGuard
 import com.seniorenlauncher.util.PermissionUtils
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -54,6 +43,7 @@ import com.seniorenlauncher.service.SOSService
 import com.seniorenlauncher.service.SeniorInCallService
 import com.seniorenlauncher.util.AlarmScheduler
 import com.seniorenlauncher.util.MedicationAlarmScheduler
+import com.seniorenlauncher.util.PhoneNumbers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -98,19 +88,20 @@ class SmsReceiver : BroadcastReceiver() {
     }
 
     private suspend fun handleRemoteCommand(context: Context, body: String, sender: String) {
+        // The doorbell only makes the phone visit its own relay, which knows its caregivers by their
+        // token. It gives nothing away and nobody gets an answer, which would cost a text for every
+        // press, so it counts from any number: a caregiver's phone with two SIMs may well ring from
+        // the one that is not saved here.
+        if (body.equals("#SOCKET", ignoreCase = true)) {
+            processDoorbell(context)
+            return
+        }
         val dao = LauncherApp.instance.database.contactDao()
         // Whoever may command the phone: its own flag since database version 10, not "is an SOS
         // contact". The migration gave it to everyone who was an SOS contact before.
         val commanders = dao.getCommandContactsSync()
 
         if (!isAuthorized(context, sender, commanders)) {
-            // The doorbell only makes the phone visit its own relay, which knows its caregivers by
-            // their token. It gives nothing away and gets no answer, so it counts from any number:
-            // a caregiver's phone with two SIMs may well ring from the one that is not saved here.
-            if (body.equals("#SOCKET", ignoreCase = true)) {
-                processDoorbell(context)
-                return
-            }
             Log.w("SmsReceiver", "Onbevoegd afstandscommando geweigerd")
             return
         }
@@ -147,26 +138,26 @@ class SmsReceiver : BroadcastReceiver() {
                 // Contacts, SOS, command rights, photos, blocked numbers, alarms. First, because
                 // "#CONTACT_WIJZIG" and "#WEKKER_WEG" would otherwise be taken by shorter prefixes.
                 ContactMaintenance.handles(cmd) -> results.add(ContactMaintenance.run(context, cmd))
-                cmdUpper.contains("LAUN_GELUID") || cmdUpper.contains("LAUN_ZOEK") -> results.add(processSystemCommand(context, cmdUpper))
-                cmdUpper.startsWith("#SOCKET") -> results.add(processDoorbell(context))
+                cmdUpper.contains("LAUN_GELUID") || cmdUpper.contains("LAUN_ZOEK") -> results.add(DeviceCommands.systemCommand(context, cmdUpper))
+                cmdUpper == "#SOCKET" -> results.add(processDoorbell(context))
                 cmdUpper.startsWith("#WAAR") -> results.add(processLocation(context))
                 cmdUpper.startsWith("#SPEAKER") -> {
                     SeniorInCallService.setForceSpeaker(true)
                     results.add(context.getString(R.string.sms_reply_speaker_on))
                 }
-                cmdUpper.startsWith("#WIFI") -> results.add(processWifi(context, cmdUpper))
-                cmdUpper.startsWith("#BT") || cmdUpper.startsWith("#BLUETOOTH") -> results.add(processBluetooth(context, cmdUpper))
-                cmdUpper.startsWith("#STIL") -> results.add(processSilentMode(context, cmdUpper))
+                cmdUpper.startsWith("#WIFI") -> results.add(DeviceCommands.wifi(context, cmdUpper))
+                cmdUpper.startsWith("#BT") || cmdUpper.startsWith("#BLUETOOTH") -> results.add(DeviceCommands.bluetooth(context, cmdUpper))
+                cmdUpper.startsWith("#STIL") -> results.add(DeviceCommands.silentMode(context, cmdUpper))
                 cmdUpper.startsWith("#BEL_TERUG") -> results.add(processCallMeBack(context, sender))
                 cmdUpper.startsWith("#UPDATE_CHECK") -> results.add(processUpdateCheck(context))
-                cmdUpper.startsWith("#PRIVACY") -> results.add(processPrivacyStatus(context))
+                cmdUpper.startsWith("#PRIVACY") -> results.add(DeviceCommands.privacyStatus(context))
                 cmdUpper.startsWith("#THEMA") -> results.add(processTheme(cmd))
                 cmdUpper.startsWith("#APP_LIJST") -> results.add(processAppList(context))
                 cmdUpper.startsWith("#NOTIFICATIES_WEG") -> results.add(processClearNotifications(context))
-                cmdUpper.startsWith("#INFO_PLUS") -> results.add(processInfoPlus(context))
+                cmdUpper.startsWith("#INFO_PLUS") -> results.add(DeviceCommands.infoPlus(context))
                 cmdUpper.startsWith("#VEILIG") -> results.add(processScamProtection(cmdUpper))
                 cmdUpper.startsWith("#BLOKKEER") -> results.add(processBlockNumber(cmd))
-                cmdUpper.startsWith("#SCHERM_TIJD") -> results.add(processScreenTimeout(context, cmd))
+                cmdUpper.startsWith("#SCHERM_TIJD") -> results.add(DeviceCommands.screenTimeout(context, cmd))
                 cmdUpper.startsWith("#LAATSTE_OPROEP") -> results.add(processLastCall(context))
                 cmdUpper.startsWith("#SOS_NU") -> results.add(processForceSos(context))
                 cmdUpper.startsWith("#VAL") -> results.add(processFall(context, cmd))
@@ -174,26 +165,26 @@ class SmsReceiver : BroadcastReceiver() {
                 cmdUpper.startsWith("#RESTART") -> results.add(processRestart(context))
                 cmdUpper.startsWith("#AGENDA_VANDAAG") -> results.add(processAgendaToday(context))
                 cmdUpper.startsWith("#WEKKERS_LIJST") -> results.add(processAlarmsList())
-                cmdUpper.startsWith("#VOLUME_MEDIA") -> results.add(processMediaVolume(context, cmd))
-                cmdUpper.startsWith("#NETWERK") -> results.add(processNetworkInfo(context))
+                cmdUpper.startsWith("#VOLUME_MEDIA") -> results.add(DeviceCommands.mediaVolume(context, cmd))
+                cmdUpper.startsWith("#NETWERK") -> results.add(DeviceCommands.networkInfo(context))
                 cmdUpper.startsWith("#RADIO_STOP") -> results.add(processRadioStop(context))
                 cmdUpper.startsWith("#OPEN") -> results.add(processOpenApp(context, cmd))
                 cmdUpper.startsWith("#WEKKER") -> results.add(processAlarm(context, cmd))
                 cmdUpper.startsWith("#MEDICIJN") -> results.add(processMedication(context, cmd))
                 cmdUpper.startsWith("#VOORRAAD") -> results.add(processStock(cmd))
                 cmdUpper.startsWith("#AGENDA") -> results.add(processCalendar(context, cmd))
-                cmdUpper.startsWith("#STATUS") -> results.add(processStatus(context))
+                cmdUpper.startsWith("#STATUS") -> results.add(DeviceCommands.status(context))
                 cmdUpper.startsWith("#STAPPEN") -> results.add(processStepsStatus())
                 cmdUpper.startsWith("#BERICHT") -> results.add(processPopupMessage(context, cmd))
                 cmdUpper.startsWith("#PING") -> results.add(processPing(context))
-                cmdUpper.startsWith("#FLASH") || cmdUpper.startsWith("#FLASHLIGHT") -> results.add(processFlashlight(context, cmdUpper))
-                cmdUpper.startsWith("#HELDER") -> results.add(processBrightness(context, cmd))
-                cmdUpper.startsWith("#VOLUME") -> results.add(processVolume(context, cmd))
+                cmdUpper.startsWith("#FLASH") || cmdUpper.startsWith("#FLASHLIGHT") -> results.add(DeviceCommands.flashlight(context, cmdUpper))
+                cmdUpper.startsWith("#HELDER") -> results.add(DeviceCommands.brightness(context, cmd))
+                cmdUpper.startsWith("#VOLUME") -> results.add(DeviceCommands.volume(context, cmd))
                 cmdUpper.startsWith("#SLOT") -> results.add(processLockSettings(cmd))
                 cmdUpper.startsWith("#PIN") -> results.add(processChangePin(cmd))
-                cmdUpper.startsWith("#LAMP_AUTO") -> results.add(processFlashlightAuto(context, cmdUpper))
-                cmdUpper.startsWith("#LAMP") -> results.add(processFlashlight(context, cmdUpper))
-                cmdUpper.startsWith("#KNIPPER") -> results.add(processFlashlightBlink(context))
+                cmdUpper.startsWith("#LAMP_AUTO") -> results.add(DeviceCommands.flashlightAuto(context, cmdUpper))
+                cmdUpper.startsWith("#LAMP") -> results.add(DeviceCommands.flashlight(context, cmdUpper))
+                cmdUpper.startsWith("#KNIPPER") -> results.add(DeviceCommands.flashlightBlink(context))
                 cmdUpper.startsWith("#HULP") || cmdUpper.startsWith("#HELP") -> {
                     sendHelpMessages(context, sender)
                     results.add(context.getString(R.string.sms_reply_help_sent))
@@ -205,69 +196,8 @@ class SmsReceiver : BroadcastReceiver() {
     }
 
     private fun isAuthorized(context: Context, sender: String, commanders: List<QuickContact>): Boolean {
-        val telephony = context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
-        val country = runCatching { telephony?.simCountryIso }.getOrNull()
-            ?.takeIf { it.isNotBlank() }
-            ?: runCatching { telephony?.networkCountryIso }.getOrNull()?.takeIf { it.isNotBlank() }
-            ?: Locale.getDefault().country
-        return isAuthorizedSmsSender(sender, commanders.map { it.phoneNumber }, country) { number, region ->
+        return isAuthorizedSmsSender(sender, commanders.map { it.phoneNumber }, PhoneNumbers.country(context)) { number, region ->
             runCatching { PhoneNumberUtils.formatNumberToE164(number, region) }.getOrNull()
-        }
-    }
-
-    private fun processWifi(context: Context, command: String): String {
-        val turnOn = smsSwitchValue(command) ?: return context.getString(R.string.sms_reply_wifi_usage)
-        return try {
-            val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-            @Suppress("DEPRECATION")
-            val accepted = wifiManager.setWifiEnabled(turnOn)
-            if (!accepted) context.getString(R.string.sms_reply_wifi_denied)
-            else if (turnOn) context.getString(R.string.sms_reply_wifi_on) else context.getString(R.string.sms_reply_wifi_off)
-        } catch (e: Exception) { context.getString(R.string.sms_reply_wifi_error) }
-    }
-
-    private fun processBluetooth(context: Context, command: String): String {
-        val turnOn = smsSwitchValue(command) ?: return context.getString(R.string.sms_reply_bt_usage)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-            return context.getString(R.string.sms_reply_bt_no_perm)
-        }
-        return try {
-            val btManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
-            val adapter = btManager.adapter ?: return context.getString(R.string.sms_reply_bt_no_adapter)
-            @Suppress("DEPRECATION")
-            val accepted = if (turnOn) adapter.enable() else adapter.disable()
-            if (!accepted) context.getString(R.string.sms_reply_bt_denied)
-            else if (turnOn) context.getString(R.string.sms_reply_bt_on) else context.getString(R.string.sms_reply_bt_off)
-        } catch (e: Exception) { context.getString(R.string.sms_reply_bt_error) }
-    }
-
-    /**
-     * Silent, vibration, or back to ringing.
-     *
-     * Vibration is here because of church: the one occasion the owner named where the phone should
-     * stop ringing, and the one way of reaching her that still works when it is not allowed to make
-     * a sound. Since the volume guard holds the ringer against her own hands, this command is the
-     * only way the phone goes quiet at all, and it is her sons who send it.
-     */
-    private fun processSilentMode(context: Context, command: String): String {
-        val argument = command.dropWhile { !it.isWhitespace() }.trim().uppercase(Locale.ROOT)
-        val mode = when {
-            argument == "TRIL" || argument == "VIBRA" -> AudioManager.RINGER_MODE_VIBRATE
-            else -> when (smsSwitchValue(command)) {
-                true -> AudioManager.RINGER_MODE_SILENT
-                false -> AudioManager.RINGER_MODE_NORMAL
-                null -> return context.getString(R.string.sms_reply_silent_usage)
-            }
-        }
-        return try {
-            VolumeGuard.pinRingerMode(context, mode)
-            when (mode) {
-                AudioManager.RINGER_MODE_VIBRATE -> context.getString(R.string.sms_reply_silent_vibrate)
-                AudioManager.RINGER_MODE_SILENT -> context.getString(R.string.sms_reply_silent_on)
-                else -> context.getString(R.string.sms_reply_silent_off)
-            }
-        } catch (e: SecurityException) {
-            context.getString(R.string.sms_reply_silent_denied)
         }
     }
 
@@ -291,15 +221,6 @@ class SmsReceiver : BroadcastReceiver() {
             }
         }
         return context.getString(R.string.sms_reply_update_started)
-    }
-
-    private fun processPrivacyStatus(context: Context): String {
-        val gps = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        val sms = ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
-        val call = ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
-        val ok = context.getString(R.string.sms_reply_perm_ok)
-        val no = context.getString(R.string.sms_reply_perm_no)
-        return context.getString(R.string.sms_reply_privacy_status, if (gps) ok else no, if (sms) ok else no, if (call) ok else no)
     }
 
     private suspend fun processTheme(body: String): String {
@@ -406,39 +327,6 @@ class SmsReceiver : BroadcastReceiver() {
         return LauncherApp.instance.getString(R.string.sms_reply_block_ok, number)
     }
 
-    private fun processScreenTimeout(context: Context, body: String): String {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.System.canWrite(context)) return context.getString(R.string.sms_reply_no_write_settings)
-        val time = when {
-            body.contains("1") -> 30000
-            body.contains("2") -> 60000
-            body.contains("5") -> 300000
-            body.contains("MAX") -> 1800000
-            else -> 60000
-        }
-        return try {
-            Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_OFF_TIMEOUT, time)
-            context.getString(R.string.sms_reply_screen_timeout_ok)
-        } catch (e: Exception) { context.getString(R.string.sms_reply_screen_timeout_error) }
-    }
-
-    private fun processNetworkInfo(context: Context): String {
-        val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
-        val provider = tm.networkOperatorName ?: context.getString(R.string.sms_unknown_sender)
-        val networkType = try {
-            @Suppress("DEPRECATION")
-            tm.networkType
-        } catch (e: SecurityException) {
-            TelephonyManager.NETWORK_TYPE_UNKNOWN
-        }
-        val type = when (networkType) {
-            TelephonyManager.NETWORK_TYPE_NR -> "5G"
-            TelephonyManager.NETWORK_TYPE_LTE -> "4G"
-            TelephonyManager.NETWORK_TYPE_HSPA -> "3G"
-            else -> context.getString(R.string.sms_reply_network_unknown_type)
-        }
-        return context.getString(R.string.sms_reply_network_info, provider, type)
-    }
-
     private fun processRadioStop(context: Context): String {
         context.stopService(Intent(context, RadioService::class.java))
         return context.getString(R.string.sms_reply_radio_stopped)
@@ -505,25 +393,6 @@ class SmsReceiver : BroadcastReceiver() {
         return if (list.isEmpty()) LauncherApp.instance.getString(R.string.sms_reply_alarms_empty) else LauncherApp.instance.getString(R.string.sms_reply_alarms_header, list.joinToString("\n").take(140))
     }
 
-    private fun processMediaVolume(context: Context, body: String): String {
-        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        try {
-            val input = body.split(" ").getOrNull(1)?.toInt()?.coerceIn(0, 10) ?: 10
-            val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-            VolumeGuard.pin(context, AudioManager.STREAM_MUSIC, input * max / 10)
-            return context.getString(R.string.sms_reply_media_vol_ok, input)
-        } catch (e: Exception) { return context.getString(R.string.sms_reply_media_vol_error) }
-    }
-
-    private fun processFlashlightAuto(context: Context, body: String): String {
-        val min = body.split(" ").getOrNull(1)?.toLongOrNull()?.coerceIn(1, 30) ?: 5
-        processFlashlight(context, "#LAMP AAN")
-        Handler(Looper.getMainLooper()).postDelayed({
-            processFlashlight(context, "#LAMP UIT")
-        }, min * 60 * 1000L)
-        return context.getString(R.string.sms_reply_flashlight_auto_ok, min)
-    }
-
     private fun processAppList(context: Context): String {
         val pm = context.packageManager
         val apps = pm.getInstalledApplications(PackageManager.GET_META_DATA)
@@ -538,50 +407,6 @@ class SmsReceiver : BroadcastReceiver() {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.cancelAll()
         return context.getString(R.string.sms_reply_notifications_cleared)
-    }
-
-    private fun processInfoPlus(context: Context): String {
-        val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
-        val batt = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-        val stat = StatFs(context.filesDir.absolutePath)
-        val freeMB = (stat.availableBlocksLong * stat.blockSizeLong) / (1024 * 1024)
-        return context.getString(R.string.sms_reply_info_plus, batt, freeMB, Build.VERSION.RELEASE)
-    }
-
-    private fun processSystemCommand(context: Context, command: String): String {
-        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (nm.isNotificationPolicyAccessGranted) nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
-        val streams = listOf(AudioManager.STREAM_RING, AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_SYSTEM, AudioManager.STREAM_MUSIC, AudioManager.STREAM_ALARM)
-        for (s in streams) { try { audioManager.setStreamVolume(s, audioManager.getStreamMaxVolume(s), 0) } catch (e: Exception) {} }
-        if (command.contains("LAUN_ZOEK")) {
-            context.startActivity(Intent(context, MainActivity::class.java).apply { 
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                putExtra("NAVIGATE_TO", "alarm_trigger"); putExtra("ALARM_LABEL", context.getString(R.string.remote_find_phone_label)) 
-            })
-            return context.getString(R.string.sms_reply_find_started)
-        }
-        return context.getString(R.string.sms_reply_volume_max)
-    }
-
-    private fun processFlashlight(context: Context, command: String): String {
-        return try {
-            val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-            val cameraId = cameraManager.cameraIdList.firstOrNull() ?: return context.getString(R.string.sms_reply_no_flashlight)
-            val turnOn = (command.contains("AAN") || command.contains("ON")) && !command.contains("UIT") && !command.contains("OFF")
-            cameraManager.setTorchMode(cameraId, turnOn)
-            if (turnOn) context.getString(R.string.sms_reply_flashlight_on) else context.getString(R.string.sms_reply_flashlight_off)
-        } catch (e: Exception) { context.getString(R.string.sms_reply_flashlight_error) }
-    }
-
-    private fun processFlashlightBlink(context: Context): String {
-        val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-        val cameraId = cameraManager.cameraIdList.firstOrNull() ?: return context.getString(R.string.sms_reply_no_flashlight)
-        val handler = Handler(Looper.getMainLooper())
-        for (i in 0..19) {
-            handler.postDelayed({ try { cameraManager.setTorchMode(cameraId, i % 2 == 0) } catch (e: Exception) {} }, i * 300L)
-        }
-        return context.getString(R.string.sms_reply_flashlight_blink)
     }
 
     private fun processOpenApp(context: Context, body: String): String {
@@ -616,54 +441,11 @@ class SmsReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun processStatus(context: Context): String {
-        val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
-        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        
-        val dnd = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            when(nm.currentInterruptionFilter) {
-                NotificationManager.INTERRUPTION_FILTER_ALL -> "OFF"
-                NotificationManager.INTERRUPTION_FILTER_NONE -> "ON (Silent)"
-                NotificationManager.INTERRUPTION_FILTER_PRIORITY -> "PRIORITY"
-                else -> "UNKNOWN"
-            }
-        } else "N/A"
-
-        return legacyStatusReply(
-            battery = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY),
-            ringerVolume = am.getStreamVolume(AudioManager.STREAM_RING),
-            silent = am.ringerMode != AudioManager.RINGER_MODE_NORMAL,
-            dnd = dnd,
-        )
-    }
-
     private suspend fun processStepsStatus(): String {
         val settings = LauncherApp.instance.settingsRepository.settingsFlow.first()
         val steps = settings.stepsToday
         val km = String.format("%.1f", steps * 0.00075)
         return LauncherApp.instance.getString(R.string.sms_reply_steps_today, steps, km)
-    }
-
-    private fun processBrightness(context: Context, body: String): String {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.System.canWrite(context)) return context.getString(R.string.sms_reply_no_write_settings)
-        try {
-            val input = body.split(" ").getOrNull(1)?.toInt()?.coerceIn(1, 10) ?: 10
-            Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, (input * 25.5).toInt())
-            return context.getString(R.string.sms_reply_brightness_ok, input)
-        } catch (e: Exception) { return context.getString(R.string.sms_reply_brightness_error) }
-    }
-
-    private fun processVolume(context: Context, body: String): String {
-        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        try {
-            val input = body.split(" ").getOrNull(1)?.toInt()?.coerceIn(0, 10) ?: 10
-            // Through the guard, so this becomes the level it holds rather than one more change
-            // for it to undo.
-            VolumeGuard.pin(context, AudioManager.STREAM_RING, input * am.getStreamMaxVolume(AudioManager.STREAM_RING) / 10)
-            VolumeGuard.pin(context, AudioManager.STREAM_NOTIFICATION, input * am.getStreamMaxVolume(AudioManager.STREAM_NOTIFICATION) / 10)
-            return context.getString(R.string.sms_reply_volume_ok, input)
-        } catch (e: Exception) { return context.getString(R.string.sms_reply_volume_error) }
     }
 
     private fun processPopupMessage(context: Context, body: String): String {
@@ -691,11 +473,10 @@ class SmsReceiver : BroadcastReceiver() {
      * a connection kept alive around the clock costs battery on a phone whose owner cannot be
      * relied on to put it back on the charger -- so a caregiver who wants it now sends this, from
      * his own phone, and everything after that happens over the socket. No gateway, no account, no
-     * third party: the text comes from a number already in her contacts and is already authorised
-     * by the time it reaches here.
+     * third party.
      *
-     * The reply is sent before the visit, not after. It says the phone heard, which is the only
-     * thing it can honestly say at this point; whether the relay was reachable is something the
+     * On its own it is never answered. Among other commands its line says the phone heard, which is
+     * the only thing it can honestly say; whether the relay was reachable is something the
      * caregiver's own app will see, or not see, within a few seconds.
      */
     private fun processDoorbell(context: Context): String {

@@ -148,7 +148,16 @@ object CoverOverlay {
     private var missed: Missed? = null
     private var contacts: List<QuickContact> = emptyList()
     private var voiceBusy = false
+    /** Counts up with every spoken cue that something waits for, so a late one is recognised. */
+    private var voiceTurn = 0
     private val main = Handler(Looper.getMainLooper())
+
+    /**
+     * Whatever is waiting to change what the cover shows: the clock coming back, a cue that never
+     * reported itself done. Dropped whenever something new takes the cover over, and kept apart
+     * from [main] so that dropping it never loses a call, a fall or a reminder on its way in.
+     */
+    private val later = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var weatherJob: Job? = null
 
@@ -211,7 +220,7 @@ object CoverOverlay {
         // A reminder that was already up when the cover was shut goes straight onto it.
         val pending = alertText
         if (pending != null && fallSeconds == null) showStatus(pending, Tone.ALERT)
-        if (appCall != null) applyCall(app)
+        if (appCall != null) presentCall(app)
         tickReceiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) = refresh(app)
         }.also { app.registerReceiver(it, IntentFilter(Intent.ACTION_TIME_TICK)) }
@@ -222,7 +231,7 @@ object CoverOverlay {
         val wm = app.getSystemService(WindowManager::class.java)
         tickReceiver?.let { runCatching { app.unregisterReceiver(it) } }
         tickReceiver = null
-        main.removeCallbacksAndMessages(null)
+        later.removeCallbacksAndMessages(null)
         VoiceListener.release()
         voiceBusy = false
         for (view in listOfNotNull(content, topDome, bottomDome)) {
@@ -336,8 +345,13 @@ object CoverOverlay {
     fun showFall(context: Context, left: Int) {
         fallSeconds = left
         main.post {
+            if (fallSeconds == null) return@post
             // Anything already waiting to put the clock back would wipe this off the panel.
-            main.removeCallbacksAndMessages(null)
+            later.removeCallbacksAndMessages(null)
+            // A command she was giving is dropped, but not with Speaker.stop(): by now it is the
+            // countdown that is speaking.
+            stopListening()
+            syncCall(context.applicationContext)
             showStatus(context.getString(R.string.cover_fall_countdown, left), Tone.FAILED)
         }
     }
@@ -346,7 +360,10 @@ object CoverOverlay {
     fun clearFall() {
         if (fallSeconds == null) return
         fallSeconds = null
-        main.post { showClock() }
+        main.post {
+            content?.let { syncCall(it.context) }
+            showClock()
+        }
     }
 
     /** The reminder on the cover, or null. Only a fall countdown goes over it. */
@@ -369,7 +386,7 @@ object CoverOverlay {
         main.post {
             if (alertText == null || fallSeconds != null || appCall != null) return@post
             // Anything already waiting to put the clock back would wipe this off the panel.
-            main.removeCallbacksAndMessages(null)
+            later.removeCallbacksAndMessages(null)
             voiceBusy = false
             showStatus(text, Tone.ALERT)
         }
@@ -380,7 +397,7 @@ object CoverOverlay {
         if (alertText == null) return
         alertText = null
         alertAck = null
-        main.post { if (fallSeconds == null) showClock() }
+        main.post { showClock() }
     }
 
     /** A dome press while a reminder is up answers it. True when there was one to answer. */
@@ -390,7 +407,7 @@ object CoverOverlay {
         alertAck = null
         main.post {
             ack()
-            if (fallSeconds == null) showClock()
+            showClock()
         }
         return true
     }
@@ -403,11 +420,28 @@ object CoverOverlay {
     @Volatile
     private var appCall: AppCall? = null
 
+    /**
+     * Whether our green and red may lie over emporia's. Never while the phone itself has a call,
+     * also one still being checked: then emporia's domes are the ones that answer it. Nor during a
+     * fall countdown, when a press anywhere means she is all right.
+     */
+    private fun wantsCallDomes(): Boolean =
+        isShowing && appCall != null && fallSeconds == null && !SeniorInCallService.isBusy
+
+    /** A phone call has come or gone. */
+    fun phoneCallsChanged(context: Context) {
+        val app = context.applicationContext
+        main.post {
+            syncCall(app)
+            if (appCall != null) showClock()
+        }
+    }
+
     /** Name the caller on the cover and make the green and red domes answer and hang up. */
     fun showCall(context: Context, call: AppCall) {
         val app = context.applicationContext
         appCall = call
-        main.post { if (isShowing && appCall != null) applyCall(app) }
+        main.post { if (isShowing && appCall != null) presentCall(app) }
     }
 
     /** The call is over, or nobody answered it. The call domes go back to emporia. */
@@ -417,26 +451,34 @@ object CoverOverlay {
         appCall = null
         main.post {
             if (appCall != null) return@post
-            removeCallDomes(app)
-            if (fallSeconds == null) showClock()
+            syncCall(app)
+            showClock()
         }
     }
 
-    private fun applyCall(context: Context) {
+    private fun presentCall(context: Context) {
         if (voiceBusy) stopVoice(context)
-        if (answerDome == null) {
-            val wm = context.getSystemService(WindowManager::class.java) ?: return
-            try {
-                answerDome = buildCallDome(context, Tone.WORKING.background) { appCall?.answer }
-                    .also { wm.addView(it, callDomeParams(Gravity.START)) }
-                hangUpDome = buildCallDome(context, Tone.FAILED.background) { appCall?.hangUp }
-                    .also { wm.addView(it, callDomeParams(Gravity.END)) }
-            } catch (e: Exception) {
-                Log.e(TAG, "could not take the call domes", e)
-                removeCallDomes(context)
-            }
+        syncCall(context)
+        showClock()
+    }
+
+    /** Lay the two call domes down or take them up, whichever is right now. */
+    private fun syncCall(context: Context) {
+        if (!wantsCallDomes()) {
+            removeCallDomes(context)
+            return
         }
-        if (fallSeconds == null) showCallStatus(context)
+        if (answerDome != null) return
+        val wm = context.getSystemService(WindowManager::class.java) ?: return
+        try {
+            answerDome = buildCallDome(context, Tone.WORKING.background) { appCall?.answer }
+                .also { wm.addView(it, callDomeParams(Gravity.START)) }
+            hangUpDome = buildCallDome(context, Tone.FAILED.background) { appCall?.hangUp }
+                .also { wm.addView(it, callDomeParams(Gravity.END)) }
+        } catch (e: Exception) {
+            Log.e(TAG, "could not take the call domes", e)
+            removeCallDomes(context)
+        }
     }
 
     private fun showCallStatus(context: Context) {
@@ -467,7 +509,7 @@ object CoverOverlay {
         }
 
     private fun pressCall(context: Context, action: PendingIntent?) {
-        if (action == null) return
+        if (action == null || !wantsCallDomes()) return
         // One press of a stiff dome can land as two touches.
         val now = SystemClock.elapsedRealtime()
         if (now - lastCallPress < CALL_PRESS_GAP_MS) return
@@ -581,18 +623,30 @@ object CoverOverlay {
         }
 
         voiceBusy = true
+        // The end of an earlier answer would put the clock over this question.
+        later.removeCallbacksAndMessages(null)
         showStatus(context.getString(R.string.cover_voice_prompt), Tone.LISTENING)
         // Said first and listened for afterwards, never both at once: at the accessibility volume
         // this speaks at, the microphone hears the phone saying "dime" and nothing else.
-        var started = false
-        val begin = {
-            if (!started && voiceBusy) {
-                started = true
-                beginListening(context)
+        sayThen(context.getString(R.string.cover_voice_prompt_spoken)) { beginListening(context) }
+    }
+
+    /**
+     * Say [text], then do [next] once: when it has been said, or after a while if the engine never
+     * reports it. A press since then has made this somebody else's turn, and [next] is dropped.
+     */
+    private fun sayThen(text: String, next: () -> Unit) {
+        val turn = ++voiceTurn
+        val go = object : Runnable {
+            override fun run() {
+                later.removeCallbacks(this)
+                if (!voiceBusy || turn != voiceTurn) return
+                voiceTurn++
+                next()
             }
         }
-        Speaker.say(context.getString(R.string.cover_voice_prompt_spoken), onDone = begin)
-        main.postDelayed(begin, PROMPT_FALLBACK_MS)
+        later.postDelayed(go, PROMPT_FALLBACK_MS)
+        Speaker.say(text, onDone = go::run)
     }
 
     private fun beginListening(context: Context) {
@@ -635,7 +689,7 @@ object CoverOverlay {
                 // colour tells her across the room that it did what she asked.
                 showStatus(clockView?.text?.toString().orEmpty(), Tone.WORKING)
                 onTopDome(context)
-                main.postDelayed({ showClock() }, ANSWER_LINGER_MS)
+                later.postDelayed({ showClock() }, ANSWER_LINGER_MS)
             }
 
             is VoiceCommand.Weather -> {
@@ -653,7 +707,7 @@ object CoverOverlay {
                     voiceBusy = false
                     showStatus(WeatherAdvice.shown(app, today), Tone.WORKING)
                     Speaker.say(WeatherAdvice.spoken(app, today)) {
-                        main.postDelayed({ showClock() }, ANSWER_LINGER_MS)
+                        later.postDelayed({ showClock() }, ANSWER_LINGER_MS)
                     }
                 }
             }
@@ -663,16 +717,10 @@ object CoverOverlay {
                 showStatus(context.getString(R.string.cover_voice_calling, ContactNames.shown(who)), Tone.WORKING)
                 // Said before dialling, not after: the call screen takes the cover over, and this
                 // sentence is her only confirmation that it understood the right name.
-                Speaker.say(context.getString(R.string.cover_voice_calling_spoken, who)) {
+                sayThen(context.getString(R.string.cover_voice_calling_spoken, who)) {
                     voiceBusy = false
                     placeCall(context, command.contact.phoneNumber)
                 }
-                main.postDelayed({
-                    if (voiceBusy) {
-                        voiceBusy = false
-                        placeCall(context, command.contact.phoneNumber)
-                    }
-                }, PROMPT_FALLBACK_MS)
             }
 
             is VoiceCommand.Ambiguous -> answer(
@@ -694,6 +742,8 @@ object CoverOverlay {
 
     private fun placeCall(context: Context, number: String) {
         showClock()
+        // Somebody may have rung while it was saying the name.
+        if (SeniorInCallService.isBusy) return
         try {
             context.startActivity(
                 Intent(Intent.ACTION_CALL, Uri.parse("tel:$number"))
@@ -711,13 +761,17 @@ object CoverOverlay {
     }
 
     private fun stopVoice(context: Context) {
-        VoiceListener.cancel()
-        weatherJob?.cancel()
+        stopListening()
         Speaker.stop()
-        main.removeCallbacksAndMessages(null)
+        later.removeCallbacksAndMessages(null)
+        showClock()
+    }
+
+    private fun stopListening() {
+        if (voiceBusy) VoiceListener.cancel()
+        weatherJob?.cancel()
         (bottomDome as? CoverDomeGlyph)?.active = false
         voiceBusy = false
-        showClock()
     }
 
     /**
@@ -743,7 +797,7 @@ object CoverOverlay {
             tone,
         )
         Speaker.say(if (name == null) context.getString(spoken) else context.getString(spoken, name))
-        main.postDelayed({ showClock() }, ANSWER_LINGER_MS)
+        later.postDelayed({ showClock() }, ANSWER_LINGER_MS)
     }
 
     private fun showStatus(text: String, tone: Tone) {
@@ -756,8 +810,9 @@ object CoverOverlay {
     }
 
     private fun showClock() {
+        if (fallSeconds != null) return
         // A call outlasts everything but a fall.
-        content?.let { if (appCall != null) { showCallStatus(it.context); return } }
+        content?.let { if (wantsCallDomes()) { showCallStatus(it.context); return } }
         // A reminder outlasts every answer: the clock only comes back once she has answered it.
         alertText?.let { showStatus(it, Tone.ALERT); return }
         content?.setBackgroundColor(Tone.CALM.background)

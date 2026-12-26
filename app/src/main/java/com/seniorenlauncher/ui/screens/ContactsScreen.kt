@@ -38,6 +38,7 @@ import com.seniorenlauncher.data.model.QuickContact
 import com.seniorenlauncher.ui.components.BigButton
 import com.seniorenlauncher.ui.components.ScreenHeader
 import com.seniorenlauncher.util.ContactNames
+import com.seniorenlauncher.util.PhoneNumbers
 import com.seniorenlauncher.service.VideoCallConfirmer
 import com.seniorenlauncher.util.WhatsAppActions
 import kotlinx.coroutines.Dispatchers
@@ -59,15 +60,19 @@ fun ContactsScreen(onBack: () -> Unit) {
     val dao = remember { LauncherApp.instance.database.contactDao() }
     val saved by dao.getAll().collectAsState(initial = emptyList())
 
-    val featured = saved.filter { !it.photoUri.isNullOrBlank() }.sortedBy { it.sortOrder }
-    val featuredNumbers = featured.map { normalizeNumber(it.phoneNumber) }.toSet()
+    val people = remember(saved) {
+        PhoneNumbers.onePerNumber(
+            saved,
+            canonical = { PhoneNumbers.canonical(it.phoneNumber, context) },
+            preferred = { !it.photoUri.isNullOrBlank() },
+        )
+    }
+    val featured = people.filter { !it.photoUri.isNullOrBlank() }.sortedBy { it.sortOrder }
 
     // Everyone else she has saved. Not the phone's own address book: the SIM card and WhatsApp
     // write entries there that nobody chose for her.
-    val rest = saved.filter { it.photoUri.isNullOrBlank() }
+    val rest = people.filter { it.photoUri.isNullOrBlank() }
         .map { DeviceContact(it.name, it.phoneNumber, null) }
-        .filter { normalizeNumber(it.number).isNotEmpty() && normalizeNumber(it.number) !in featuredNumbers }
-        .distinctBy { normalizeNumber(it.number) }
 
     Column(
         Modifier
@@ -219,7 +224,7 @@ private fun FeaturedContactPage(contact: QuickContact, modifier: Modifier = Modi
                 modifier = Modifier.weight(1f),
                 onClick = {
                     if (row != null && WhatsAppActions.startAction(context, row)) {
-                        VideoCallConfirmer.expectQuestion()
+                        VideoCallConfirmer.expectQuestion(contact.name, contact.phoneNumber)
                     } else {
                         Toast.makeText(
                             context,

@@ -237,14 +237,6 @@ private fun DialKey(label: String, modifier: Modifier = Modifier, onClick: () ->
 
 fun normalizeNumber(number: String): String = number.replace(Regex("[^0-9]"), "")
 
-fun isNumberMatch(num1: String, num2: String): Boolean {
-    val n1 = normalizeNumber(num1)
-    val n2 = normalizeNumber(num2)
-    if (n1.isEmpty() || n2.isEmpty()) return false
-    val shortest = minOf(n1.length, n2.length, 9)
-    return n1.takeLast(shortest) == n2.takeLast(shortest)
-}
-
 /** The device address book, for the caregivers' app. Her own screens show only saved contacts. */
 fun fetchAllDeviceContacts(context: Context): List<DeviceContact> {
     val contacts = mutableListOf<DeviceContact>()
@@ -289,7 +281,7 @@ fun makeDirectCall(context: Context, number: String) {
     // A second call while one is starting only gets her a system error message to dismiss.
     val now = android.os.SystemClock.elapsedRealtime()
     if (now - lastCallPressedAt < REPEAT_PRESS_MS ||
-        com.seniorenlauncher.service.SeniorInCallService.currentCall.value != null
+        com.seniorenlauncher.service.SeniorInCallService.isBusy
     ) return
     lastCallPressedAt = now
     val hasCallPermission = ContextCompat.checkSelfPermission(

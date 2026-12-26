@@ -40,7 +40,7 @@ mapfile -t FILES < <(
       app/src/main/AndroidManifest.xml
     find app/src/main -name '*.kt' -type f
     find app/src/test -name '*.kt' -type f
-    find app/src/main/res -name 'strings.xml' -type f
+    find app/src/main/res -name 'strings*.xml' -type f
   } | sed 's|\\|/|g' | sort -u
 )
 

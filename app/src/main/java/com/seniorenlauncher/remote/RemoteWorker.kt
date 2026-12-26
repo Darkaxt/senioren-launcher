@@ -1,7 +1,9 @@
 package com.seniorenlauncher.remote
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -11,6 +13,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import androidx.work.WorkRequest
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import java.util.concurrent.TimeUnit
@@ -39,9 +42,17 @@ class RemoteWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             return Result.success()
         }
 
+        // A visit that began after this ring already did, or tried, what the ring asked for.
+        if (reason == RemoteChannel.Reason.DOORBELL && lastVisitAt > inputData.getLong(KEY_RUNG_AT, Long.MAX_VALUE)) {
+            Log.i(TAG, "doorbell already answered by a later visit")
+            return Result.success()
+        }
+
+        val startedAt = SystemClock.elapsedRealtime()
         val carried = RemoteChannel.visit(applicationContext, reason)
         return when {
             carried != null -> {
+                lastVisitAt = startedAt
                 Log.i(TAG, "visit over $reason carried $carried command(s)")
                 Result.success()
             }
@@ -53,6 +64,8 @@ class RemoteWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 Result.retry()
             }
             else -> {
+                // A failed poll settles nothing: whoever is ringing gets tries of his own.
+                if (reason == RemoteChannel.Reason.DOORBELL) lastVisitAt = startedAt
                 Log.i(TAG, "relay unreachable over $reason; leaving it to the next poll")
                 Result.success()
             }
@@ -63,6 +76,14 @@ class RemoteWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 
         private const val TAG = "RemoteWorker"
         private const val KEY_REASON = "reason"
+        private const val KEY_RUNG_AT = "rung_at"
+
+        /**
+         * When the last settled visit began: one that reached the relay, or a doorbell's last try.
+         * Every ring before that moment has had its visit; one that came during it has not.
+         */
+        @Volatile
+        private var lastVisitAt = 0L
 
         private const val POLL_WORK = "remote-poll"
         private const val DOORBELL_WORK = "remote-doorbell"
@@ -103,7 +124,13 @@ class RemoteWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         fun ringDoorbell(context: Context) {
             if (!RemoteConfig.isConfigured(context)) return
             val work = OneTimeWorkRequestBuilder<RemoteWorker>()
-                .setInputData(workDataOf(KEY_REASON to RemoteChannel.Reason.DOORBELL.name))
+                .setInputData(
+                    workDataOf(
+                        KEY_REASON to RemoteChannel.Reason.DOORBELL.name,
+                        KEY_RUNG_AT to SystemClock.elapsedRealtime(),
+                    )
+                )
+                .setBackoffCriteria(BackoffPolicy.LINEAR, WorkRequest.MIN_BACKOFF_MILLIS, TimeUnit.MILLISECONDS)
                 .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                 .setConstraints(
                     Constraints.Builder()
@@ -112,9 +139,10 @@ class RemoteWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 )
                 .build()
             WorkManager.getInstance(context)
-                // REPLACE, not APPEND: two doorbells in a row are one caregiver pressing twice,
-                // and the second visit would find the queue the first one already emptied.
-                .enqueueUniqueWork(DOORBELL_WORK, ExistingWorkPolicy.REPLACE, work)
+                // After the running visit, never instead of it: cutting it off could lose the
+                // answers to commands it has already carried out. A caregiver pressing three times
+                // still gets one more visit, not three, see lastVisitAt.
+                .enqueueUniqueWork(DOORBELL_WORK, ExistingWorkPolicy.APPEND_OR_REPLACE, work)
         }
     }
 }
