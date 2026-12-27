@@ -1,0 +1,3 @@
+safe-updates-release
+L19
+Signed release 0.8.23 that says when it is busy and comes back after its own update

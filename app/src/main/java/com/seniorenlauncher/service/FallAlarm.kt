@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The minute between the phone thinking she has fallen and her sons being told.
@@ -59,7 +60,11 @@ object FallAlarm {
     private val SPOKEN_AT = setOf(30, 20, 10, 5, 3, 2, 1)
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    @Volatile
     private var job: Job? = null
+
+    /** Alarms on their way out: counted down or confirmed, but not yet with the service or the network. */
+    private val leaving = AtomicInteger()
     private var ringtone: Ringtone? = null
     private var vibrator: Vibrator? = null
     private var restoreAlarmVolume: Int? = null
@@ -70,6 +75,9 @@ object FallAlarm {
     val secondsLeft: StateFlow<Int?> = _secondsLeft
 
     val isRunning: Boolean get() = job?.isActive == true
+
+    /** From the first second of the countdown until the message has been handed over. Any thread. */
+    val isBusy: Boolean get() = isRunning || leaving.get() > 0
 
     fun start(context: Context) {
         if (isRunning) return
@@ -107,12 +115,19 @@ object FallAlarm {
      */
     fun confirmNow(context: Context) {
         val app = context.applicationContext
-        job?.cancel()
-        job = null
-        fire(app, "confirmed")
+        leaving.incrementAndGet() // Before the countdown goes, so that there is no moment without either.
+        try {
+            job?.cancel()
+            job = null
+            fire(app, "confirmed")
+        } finally {
+            leaving.decrementAndGet()
+        }
     }
 
+    /** Every way through here ends in one [left]. */
     private fun fire(app: Context, why: String) {
+        leaving.incrementAndGet()
         stopNoise(app)
         _secondsLeft.value = null
         CoverOverlay.clearFall()
@@ -122,7 +137,7 @@ object FallAlarm {
             val started = app.startForegroundService(
                 Intent(app, SOSService::class.java).putExtra(SOSService.EXTRA_SMS_ONLY, true)
             )
-            if (started == null) sendWithoutService(app)
+            if (started == null) sendWithoutService(app) else leftWithService(asked)
         } catch (e: IllegalStateException) {
             // Android refuses services started from the background this way.
             Log.e(TAG, "the SOS service was refused; sending from here", e)
@@ -135,7 +150,7 @@ object FallAlarm {
             Log.e(TAG, "unclear whether the SOS service started", e)
             scope.launch {
                 delay(SERVICE_START_MS)
-                if (SOSService.lastStartAt < asked) sendWithoutService(app)
+                if (SOSService.lastStartAt < asked) sendWithoutService(app) else left()
             }
         }
         Log.i(TAG, "fall alarm sending the SMS ($why)")
@@ -145,7 +160,20 @@ object FallAlarm {
         scope.launch(Dispatchers.IO) {
             runCatching { SosMessage.send(app, LauncherApp.instance.database.contactDao().getSosContactsSync()) }
                 .onFailure { Log.e(TAG, "the fall message could not be sent", it) }
+            left()
         }
+    }
+
+    /** From its first moment on the service says itself that it is busy. */
+    private fun leftWithService(asked: Long) {
+        scope.launch {
+            while (SOSService.lastStartAt < asked) delay(500) // However late: until then nobody else has it.
+            left()
+        }
+    }
+
+    private fun left() {
+        leaving.decrementAndGet()
     }
 
     /**

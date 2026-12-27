@@ -1,0 +1,3 @@
+updates-voice-bell-tests
+L15
+The phone passes approved versions to its installer, reports what it runs, rings with its own bell and speaks louder

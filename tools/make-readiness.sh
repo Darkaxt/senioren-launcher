@@ -66,17 +66,13 @@ if [ -n "${RENEW_CLOSED_TICKET:-}" ]; then
 fi
 printf '  "known_gaps": [],\n'
 printf '  "source_pins": [%s],\n' "$pins"
-# A stage that changes something covered by unit tests declares them as a second target:
+# Unit tests compile everything the debug APK does, so a stage that has them runs only those:
 #   TESTS=1 STAGE=<id> bash tools/make-readiness.sh
-if [ -n "${MIGRATION:-}" ]; then
-  # The debuggable release-signed bridge used once to carry data over from the debug package.
-  printf '  "checks": [{"id":"release-apk","tool":"gradle","command":[":app:assembleRelease","-PmigrationDebuggable"],"cwd":"%s","environment":{}}],
-' "$PROJECT"
-elif [ -n "${RELEASE:-}" ]; then
+if [ -n "${RELEASE:-}" ]; then
   # A release build: the signed APK (assembleRelease runs lintVitalRelease and, in the launcher, R8).
   printf '  "checks": [{"id":"release-apk","tool":"gradle","command":[":app:assembleRelease"],"cwd":"%s","environment":{}}],\n' "$PROJECT"
 elif [ -n "${TESTS:-}" ]; then
-  printf '  "checks": [{"id":"debug-apk","tool":"gradle","command":[":app:assembleDebug"],"cwd":"%s","environment":{}},{"id":"unit-tests","tool":"gradle","command":[":app:testDebugUnitTest"],"cwd":"%s","environment":{}}],\n' "$PROJECT" "$PROJECT"
+  printf '  "checks": [{"id":"unit-tests","tool":"gradle","command":[":app:testDebugUnitTest"],"cwd":"%s","environment":{}}],\n' "$PROJECT"
 else
   printf '  "checks": [{"id":"debug-apk","tool":"gradle","command":[":app:assembleDebug"],"cwd":"%s","environment":{}}],\n' "$PROJECT"
 fi

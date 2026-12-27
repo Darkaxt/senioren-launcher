@@ -147,4 +147,16 @@ class RemoteMessagesTest {
         assertEquals(0, json.getInt("ringer"))
         assertTrue(json.getBoolean("silent"))
     }
+
+    @Test
+    fun `the state names the versions running and leaves out what is not known`() {
+        val full = JSONObject(RemoteMessages.state(at = "x", versions = RemoteMessages.Versions(29, "0.8.22", 3, "0.2.0", "waiting", "30 4")))
+        assertEquals(29, full.getInt("app"))
+        assertEquals("0.8.22", full.getString("app_n"))
+        assertEquals(3, full.getInt("fam"))
+        assertEquals("0.2.0", full.getString("fam_n"))
+        assertEquals("waiting", full.getString("upd"))
+        assertEquals("30 4", full.getString("upd_v"))
+        assertFalse(JSONObject(RemoteMessages.state(at = "x")).has("fam"))
+    }
 }

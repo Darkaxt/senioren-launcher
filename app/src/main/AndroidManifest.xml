@@ -47,7 +47,8 @@
     <uses-permission android:name="android.permission.DISABLE_KEYGUARD" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- To tell the phone's device owner app which versions a caregiver has approved: PhoneUpdates. -->
+    <uses-permission android:name="com.seniorenlauncher.permission.UPDATES" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission
         android:name="android.permission.FOREGROUND_SERVICE"
@@ -136,14 +137,11 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- Update Receiver -->
-        <receiver android:name=".receiver.UpdateReceiver"
-            android:enabled="${launcherUpdatesEnabled}"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
-            </intent-filter>
-        </receiver>
+        <provider
+            android:name=".remote.BusyProvider"
+            android:authorities="${applicationId}.busy"
+            android:exported="true"
+            android:permission="com.seniorenlauncher.permission.UPDATES" />
 
         <!-- SMS Components for Default App Role -->
         <receiver android:name=".receiver.SmsReceiver"
@@ -247,6 +245,8 @@
         <receiver android:name=".receiver.BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <!-- A new version stops the services the last one ran; nobody opens the app then. -->
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
         <receiver android:name=".receiver.BatteryReceiver" android:exported="false">

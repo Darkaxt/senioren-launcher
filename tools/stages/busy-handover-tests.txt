@@ -1,0 +1,3 @@
+busy-handover-tests
+L17
+The launcher stays busy until an alarm has been handed over, and while a caller is being checked

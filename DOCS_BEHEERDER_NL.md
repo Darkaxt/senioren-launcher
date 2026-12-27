@@ -43,7 +43,7 @@ Stuur een SMS naar de senior met een van de volgende codes. De app reageert dire
 | | `#WIFI AAN` / `#WIFI UIT` | Beheer de internetverbinding. |
 | | `#STIL AAN` / `#STIL UIT` | Schakel de stille modus (Niet Storen). |
 | **Beheer** | `#PRIVACY` | Ontvang een overzicht van de privacy-instellingen. |
-| | `#UPDATE_CHECK` | Forceer een controle op beschikbare app-updates. |
+| | `#UPDATE` | Goedkeuring van een nieuwe versie, alleen vanuit de beheerder-app. |
 | | `#RESTART` | Herstart de launcher app. |
 | | `#THEMA [1, 2 of 3]` | Wijzig thema (1=Klassiek, 2=Hoog Contrast, 3=Licht). |
 

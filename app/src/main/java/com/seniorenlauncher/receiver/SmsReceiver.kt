@@ -21,13 +21,13 @@ import android.util.Log
 import com.seniorenlauncher.service.FallDetectionService
 import com.seniorenlauncher.remote.ContactMaintenance
 import com.seniorenlauncher.remote.PhoneState
+import com.seniorenlauncher.remote.PhoneUpdates
 import com.seniorenlauncher.service.QuietZone
 import com.seniorenlauncher.util.PermissionUtils
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.tasks.Tasks
-import com.seniorenlauncher.BuildConfig
 import com.seniorenlauncher.LauncherApp
 import com.seniorenlauncher.MainActivity
 import com.seniorenlauncher.R
@@ -106,7 +106,7 @@ class SmsReceiver : BroadcastReceiver() {
             return
         }
 
-        val answer = dispatch(context, body, sender) ?: return
+        val answer = dispatch(context, body, sender, overRelay = false) ?: return
         sendReply(context, sender, REPLY_PREFIX + answer)
     }
 
@@ -122,7 +122,7 @@ class SmsReceiver : BroadcastReceiver() {
      *
      * Returns null when nothing in [body] was a command we know.
      */
-    private suspend fun dispatch(context: Context, body: String, sender: String): String? {
+    private suspend fun dispatch(context: Context, body: String, sender: String, overRelay: Boolean): String? {
         val results = mutableListOf<String>()
         
         // Split op '#' maar behoud de prefix, of behoud LAUN_ commando's
@@ -149,7 +149,7 @@ class SmsReceiver : BroadcastReceiver() {
                 cmdUpper.startsWith("#BT") || cmdUpper.startsWith("#BLUETOOTH") -> results.add(DeviceCommands.bluetooth(context, cmdUpper))
                 cmdUpper.startsWith("#STIL") -> results.add(DeviceCommands.silentMode(context, cmdUpper))
                 cmdUpper.startsWith("#BEL_TERUG") -> results.add(processCallMeBack(context, sender))
-                cmdUpper.startsWith("#UPDATE_CHECK") -> results.add(processUpdateCheck(context))
+                cmdUpper.startsWith("#UPDATE") -> results.add(processUpdate(context, cmdUpper, overRelay))
                 cmdUpper.startsWith("#PRIVACY") -> results.add(DeviceCommands.privacyStatus(context))
                 cmdUpper.startsWith("#THEMA") -> results.add(processTheme(cmd))
                 cmdUpper.startsWith("#APP_LIJST") -> results.add(processAppList(context))
@@ -211,16 +211,14 @@ class SmsReceiver : BroadcastReceiver() {
         } catch (e: Exception) { context.getString(R.string.sms_reply_callback_error) }
     }
 
-    private fun processUpdateCheck(context: Context): String {
-        if (BuildConfig.DEBUG || !BuildConfig.SELF_UPDATE) return context.getString(R.string.sms_reply_update_debug_disabled)
-        CoroutineScope(Dispatchers.Main).launch {
-            val manager = com.seniorenlauncher.util.UpdateManager(context)
-            val update = manager.checkForUpdates()
-            if (update != null) {
-                manager.downloadAndInstall(update)
-            }
-        }
-        return context.getString(R.string.sms_reply_update_started)
+    /**
+     * `#UPDATE 1798400000 30 4`: in the caregivers' app, somebody who may do so let the phone install
+     * exactly these versions. Only over the relay, which knows who that is; a text message does not.
+     */
+    private fun processUpdate(context: Context, command: String, overRelay: Boolean): String {
+        if (!overRelay) return context.getString(R.string.sms_reply_update_only_app)
+        val approved = PhoneUpdates.approve(context, command.removePrefix("#UPDATE").trim())
+        return context.getString(if (approved) R.string.sms_reply_update_tonight else R.string.sms_reply_update_refused)
     }
 
     private suspend fun processTheme(body: String): String {
@@ -616,6 +614,6 @@ class SmsReceiver : BroadcastReceiver() {
          * happened at the relay handshake; this does not repeat it.
          */
         suspend fun runRemoteCommands(context: Context, body: String, sender: String): String? =
-            SmsReceiver().dispatch(context, body, sender)
+            SmsReceiver().dispatch(context, body, sender, overRelay = true)
     }
 }

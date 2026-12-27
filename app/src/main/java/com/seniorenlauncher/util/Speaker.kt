@@ -4,6 +4,9 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.audiofx.AudioEffect
+import android.media.audiofx.LoudnessEnhancer
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
@@ -26,6 +29,13 @@ object Speaker {
 
     private const val TAG = "Speaker"
 
+    /**
+     * How much louder than the engine speaks, in hundredths of a decibel. Every volume on the phone
+     * is already at its end, and the voice still has room: the enhancer lifts the quiet parts and
+     * holds back the peaks instead of clipping them.
+     */
+    private const val BOOST_MB = 900
+
     private var tts: TextToSpeech? = null
     private var ready = false
 
@@ -35,6 +45,10 @@ object Speaker {
         private set
     private var appContext: Context? = null
     private var focusRequest: AudioFocusRequest? = null
+
+    /** The audio session every sentence is played in, and the effect that sits on it. */
+    private var session = AudioManager.ERROR
+    private var booster: LoudnessEnhancer? = null
     private val pending = ArrayDeque<Utterance>()
     private val main = Handler(Looper.getMainLooper())
 
@@ -80,6 +94,7 @@ object Speaker {
                     .build()
             )
             selectClearestSpanishVoice()
+            boost(app)
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {}
                 override fun onDone(utteranceId: String?) = finished(utteranceId)
@@ -121,9 +136,31 @@ object Speaker {
         lastId = id
         utterance.onDone?.let { waiting[id] = it }
         val mode = if (utterance.interrupt) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-        if (tts?.speak(utterance.text, mode, null, id) != TextToSpeech.SUCCESS) {
+        val params = Bundle().apply {
+            if (booster != null) putInt(TextToSpeech.Engine.KEY_PARAM_SESSION_ID, session)
+        }
+        if (tts?.speak(utterance.text, mode, params, id) != TextToSpeech.SUCCESS) {
             Log.w(TAG, "the voice did not take the sentence")
             finished(id)
+        }
+    }
+
+    /** Without the effect she still hears the voice, only as loud as the engine makes it. */
+    private fun boost(context: Context) {
+        booster?.release()
+        booster = null
+        try {
+            session = context.getSystemService(AudioManager::class.java).generateAudioSessionId()
+            if (session == AudioManager.ERROR) return
+            val effect = LoudnessEnhancer(session)
+            val on = runCatching {
+                effect.setTargetGain(BOOST_MB)
+                effect.setEnabled(true) == AudioEffect.SUCCESS && effect.enabled
+            }.getOrDefault(false)
+            if (on) booster = effect else effect.release()
+            Log.i(TAG, if (on) "voice set ${BOOST_MB / 100} dB louder" else "the voice stays as loud as the engine makes it")
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "the voice cannot be made louder: ${e.javaClass.simpleName}")
         }
     }
 
@@ -211,6 +248,8 @@ object Speaker {
     fun shutdown() {
         tts?.shutdown()
         tts = null
+        booster?.release()
+        booster = null
         ready = false
         isPrivate = false
         waiting.clear()

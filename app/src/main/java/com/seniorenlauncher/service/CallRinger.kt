@@ -13,6 +13,7 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.util.Log
+import com.seniorenlauncher.R
 
 /**
  * The ringing of a phone call, for as long as it rings.
@@ -47,6 +48,9 @@ object CallRinger {
         val app = context.applicationContext
         this.context = app
         tunes = listOfNotNull(
+            // An old telephone bell, made as loud as a file can be and strongest where old ears still
+            // hear. Part of the app, so no setting, permission or lost file can take it away.
+            Uri.parse("android.resource://${app.packageName}/${R.raw.phone_bell}"),
             runCatching { RingtoneManager.getActualDefaultRingtoneUri(app, RingtoneManager.TYPE_RINGTONE) }.getOrNull(),
             runCatching { RingtoneManager.getValidRingtoneUri(app) }.getOrNull(),
             RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
@@ -91,7 +95,7 @@ object CallRinger {
         }
     }
 
-    /** The chosen ringtone first; the next one each time the last is found silent. */
+    /** Our bell first; the next one each time the last is found silent. */
     private fun playNextTune(app: Context) {
         stopTune()
         val uri = tunes[nextTune++ % tunes.size]

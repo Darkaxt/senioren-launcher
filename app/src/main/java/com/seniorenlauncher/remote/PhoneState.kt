@@ -12,6 +12,7 @@ import android.media.AudioManager
 import android.os.BatteryManager
 import android.util.Log
 import androidx.core.content.ContextCompat
+import androidx.core.content.pm.PackageInfoCompat
 import com.seniorenlauncher.LauncherApp
 import com.seniorenlauncher.ui.screens.fetchAllDeviceContacts
 import kotlinx.coroutines.flow.first
@@ -58,6 +59,9 @@ object PhoneState {
         val mode = runCatching { audio?.ringerMode }.getOrNull()
         val silent = mode?.let { it != AudioManager.RINGER_MODE_NORMAL } ?: (ringer == 0)
 
+        val own = runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
+        val installer = PhoneUpdates.installer(context)
+
         return RemoteMessages.state(
             at = now(),
             battery = battery.first,
@@ -73,6 +77,14 @@ object PhoneState {
             fallSeconds = settings?.fallCountdownSeconds,
             quietRadius = zone?.third,
             quiet = zone?.let { quietSince != null },
+            versions = RemoteMessages.Versions(
+                app = own?.let { PackageInfoCompat.getLongVersionCode(it) },
+                appName = own?.versionName,
+                installer = installer?.code,
+                installerName = installer?.name,
+                update = installer?.status,
+                approved = installer?.approved,
+            ),
             lists = runCatching { lists(context) }
                 .onFailure { Log.w(TAG, "could not list the contacts: ${it.javaClass.simpleName}") }
                 .getOrNull(),

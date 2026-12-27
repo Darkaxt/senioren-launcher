@@ -19,7 +19,7 @@ De foutcategorieën hieronder zijn testlabels voor v0, geen letterlijke draadcod
 | `#BLUETOOTH` | Alias voor #BT | Zie #BT | ARG, RECHT, AFWEZIG, ANDROID |
 | `#STIL` | AAN/UIT; nieuwe Launcher ook ON/OFF | Bevestiging stil-modus | ARG, RECHT, ANDROID |
 | `#BEL_TERUG` | Geen | Bevestiging belpoging naar afzender | RECHT, ANDROID |
-| `#UPDATE_CHECK` | Geen | Bevestiging start; test-APK meldt updates uitgeschakeld | ANDROID, STIL |
+| `#UPDATE <besluit> <launcher> <installer>` | Alleen via de relay; versienummers, 0 = overslaan | Bevestiging of weigering | ANDROID, STIL |
 | `#PRIVACY` | Geen | Privacy Status met GPS, SMS en BEL | STIL |
 | `#LETTER` | Niveau 1–5 | Bevestiging gekozen niveau | ARG of standaardwaarde |
 | `#THEMA` | Thema, zie launcherhandler | Bevestiging thema | ARG of standaardwaarde |

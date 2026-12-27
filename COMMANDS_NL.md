@@ -57,7 +57,7 @@ Herstel instellingen of pas het toestel aan op afstand.
 | **`#HELDER [1-10]`** | Past de schermhelderheid aan. *Voorbeeld: `#HELDER 10`* |
 | **`#SCHERM_TIJD [min]`** | Hoe lang het scherm aan blijft (1, 2, 5 of MAX). *Voorbeeld: `#SCHERM_TIJD 5`* |
 | **`#RESTART`** | Herstart de Senioren Launcher app bij problemen. |
-| **`#UPDATE_CHECK`** | Controleert op nieuwe veilige app-updates (Android 16/HTTPS). |
+| **`#UPDATE`** | Goedkeuring van een nieuwe versie. Alleen vanuit de beheerder-app; per sms geweigerd. |
 
 ---
 

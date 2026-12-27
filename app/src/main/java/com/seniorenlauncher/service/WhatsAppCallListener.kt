@@ -25,6 +25,10 @@ class WhatsAppCallListener : NotificationListenerService() {
     private var ringing: String? = null
     @Volatile
     private var current: String? = null
+        set(value) {
+            field = value
+            hasCall = value != null
+        }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null || sbn.packageName != WhatsAppActions.PACKAGE) return
@@ -98,6 +102,11 @@ class WhatsAppCallListener : NotificationListenerService() {
 
     internal companion object {
         private const val TAG = "WhatsAppCall"
+
+        /** A WhatsApp call is ringing or going on. */
+        @Volatile
+        var hasCall = false
+            private set
 
         private const val CALL = "(?: (?:la |de )?(?:llamada|videollamada|call|video call|oproep|gesprek))?"
 

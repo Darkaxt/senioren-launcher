@@ -1,0 +1,3 @@
+alarm-reservation-tests
+L18
+An alarm keeps the launcher busy until the SOS service has really taken it over

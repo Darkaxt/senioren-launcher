@@ -25,13 +25,8 @@ android {
         applicationId = "com.seniorenlauncher"
         minSdk = 26
         targetSdk = 36
-        versionCode = 28
-        versionName = "0.8.21"
-        // No self-update in this fork. Upstream's updater fetches the original author's GitHub
-        // releases, signed with another key, and would put install prompts on her screen and send
-        // her phone to a server outside the family's premises. Updates come from the family.
-        manifestPlaceholders["launcherUpdatesEnabled"] = "false"
-        buildConfigField("boolean", "SELF_UPDATE", "false")
+        versionCode = 30
+        versionName = "0.8.23"
         manifestPlaceholders["launcherAppLabel"] = "@string/app_name"
     }
 
@@ -50,7 +45,6 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-dev"
-            manifestPlaceholders["launcherUpdatesEnabled"] = "false"
             manifestPlaceholders["launcherAppLabel"] = "@string/app_name_debug"
             resValue("string", "app_name_debug", "Senioren Launcher (test)")
         }
@@ -106,10 +100,8 @@ dependencies {
     implementation(libs.material)
     implementation(libs.coil.compose)
 
-    // Retrofit for Updates
-    implementation(libs.retrofit.core)
-    implementation(libs.retrofit.gson)
-    implementation(libs.okhttp.logging)
+    // The relay's WebSocket
+    implementation(libs.okhttp)
 
     // CameraX for Magnifier
     implementation(libs.androidx.camera.core)

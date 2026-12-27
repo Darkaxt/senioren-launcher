@@ -22,8 +22,9 @@
     <string name="sms_reply_silent_denied">❌ Android heeft de wijziging van stil-modus geweigerd</string>
     <string name="sms_reply_callback_ok">✅ Telefoon belt u nu terug...</string>
     <string name="sms_reply_callback_error">❌ Bel-fout: Geen rechten</string>
-    <string name="sms_reply_update_debug_disabled">❌ Deze telefoon werkt zichzelf niet bij: de familie installeert updates</string>
-    <string name="sms_reply_update_started">✅ Update-check gestart</string>
+    <string name="sms_reply_update_refused">❌ De update kon niet worden klaargezet</string>
+    <string name="sms_reply_update_tonight">✅ Update goedgekeurd: wordt \'s nachts geïnstalleerd, terwijl de telefoon oplaadt</string>
+    <string name="sms_reply_update_only_app">❌ Updates worden goedgekeurd in de app van de familie, niet per sms</string>
     <string name="sms_reply_privacy_status">Privacy Status:\n📍 GPS: %1$s\n📩 SMS: %2$s\n📞 BEL: %3$s</string>
     <string name="sms_reply_perm_ok">OK</string>
     <string name="sms_reply_perm_no">NEE</string>

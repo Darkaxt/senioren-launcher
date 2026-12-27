@@ -40,6 +40,11 @@ class SOSService : Service() {
         var lastStartAt = 0L
             private set
 
+        /** From the moment it begins until it is gone. */
+        @Volatile
+        var isActive = false
+            private set
+
         /** How long to wait for the outgoing call to reach the telecom stack at all. */
         private const val CALL_APPEAR_TIMEOUT_MS = 10_000L
         /** How long one contact may ring before the chain moves on to the next one. */
@@ -49,6 +54,7 @@ class SOSService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        isActive = true
         lastStartAt = SystemClock.elapsedRealtime()
         smsOnly = intent?.getBooleanExtra(EXTRA_SMS_ONLY, false) == true
         val notification = NotificationCompat.Builder(this, LauncherApp.CH_SOS)
@@ -164,6 +170,7 @@ class SOSService : Service() {
     }
 
     override fun onDestroy() {
+        isActive = false
         scope.cancel()
         super.onDestroy()
     }

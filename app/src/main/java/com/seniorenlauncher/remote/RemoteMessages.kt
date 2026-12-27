@@ -84,12 +84,13 @@ object RemoteMessages {
         fallSeconds: Int? = null,
         quietRadius: Int? = null,
         quiet: Boolean? = null,
+        versions: Versions = Versions(),
         lists: Lists? = null,
     ): String {
         val base = stateObject(
             at, battery, charging, ringer, silent, dnd, latitude, longitude, accuracy, fixAgeSeconds,
             fall, fallSeconds, quietRadius, quiet,
-        )
+        ).also { versions.putInto(it) }
         if (lists == null) return base.toString()
         // The relay refuses a state larger than a frame, and a refused state is a phone that looks
         // dead. So the least needed list goes first: the address book, then the alarms.
@@ -107,6 +108,25 @@ object RemoteMessages {
 
     /** What the relay accepts in one frame, with a little room to spare. */
     const val STATE_LIMIT = 8000
+
+    /** What runs on the phone, and how the last approved update stands. See PROTOCOL.md, "Updates". */
+    data class Versions(
+        val app: Long? = null,
+        val appName: String? = null,
+        val installer: Long? = null,
+        val installerName: String? = null,
+        val update: String? = null,
+        val approved: String? = null,
+    ) {
+        fun putInto(json: JSONObject) {
+            app?.let { json.put("app", it) }
+            appName?.let { json.put("app_n", it) }
+            installer?.let { json.put("fam", it) }
+            installerName?.let { json.put("fam_n", it) }
+            update?.let { json.put("upd", it) }
+            approved?.let { json.put("upd_v", it) }
+        }
+    }
 
     data class Contact(
         val id: Long,

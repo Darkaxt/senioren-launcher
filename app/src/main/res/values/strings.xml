@@ -265,9 +265,6 @@
     <string name="settings_charge_reminder">Recordatorio de carga (22:00)</string>
     <string name="settings_group_system">Sistema y mantenimiento</string>
     <string name="settings_version">Versión: %1$s</string>
-    <string name="settings_update_found">¡Hay una versión nueva!</string>
-    <string name="settings_update_none">Ya tiene la última versión.</string>
-    <string name="settings_check_updates">BUSCAR ACTUALIZACIONES</string>
     <string name="settings_advanced">Ajustes avanzados</string>
     <string name="settings_lock_menu">BLOQUEAR EL MENÚ</string>
     <string name="settings_group_about">Acerca de y privacidad</string>
@@ -412,11 +409,7 @@
     <string name="sysperm_alarm_title">Alarmas exactas</string>
     <string name="sysperm_alarm_desc_senior">Para que los avisos lleguen a la hora exacta.</string>
     <string name="sysperm_alarm_desc">Necesario para que los recordatorios suenen a la hora exacta.</string>
-    <string name="sysperm_install_title_senior">5. Recibir mejoras</string>
-    <string name="sysperm_install_title">Instalar aplicaciones desconocidas</string>
-    <string name="sysperm_install_desc_senior">Para que su familia pueda renovar la aplicación sin riesgo.</string>
-    <string name="sysperm_install_desc">Necesario para la actualización automática por HTTPS.</string>
-    <string name="sysperm_battery_title_senior">6. Estar siempre listo</string>
+    <string name="sysperm_battery_title_senior">5. Estar siempre listo</string>
     <string name="sysperm_battery_title">Sin ahorro de batería</string>
     <string name="sysperm_battery_desc_senior">Para que el botón de ayuda funcione siempre.</string>
     <string name="sysperm_battery_desc">Evita que Android cierre la aplicación para ahorrar energía.</string>
@@ -647,8 +640,6 @@
     <string name="launcher_error_rustdesk">No se encontró RustDesk</string>
     <string name="launcher_error_wifi">No se pueden abrir los ajustes de WiFi</string>
     <string name="launcher_error_bluetooth">No se pueden abrir los ajustes de Bluetooth</string>
-    <string name="update_download_title">Actualización de seguridad de Senioren Launcher</string>
-    <string name="update_download_desc">Nueva versión segura %1$s</string>
     <string name="incall_announce">Te llama %1$s.</string>
     <string name="incall_announce_unknown">Te llaman.</string>
     <string name="whatsapp_call_listener">Decir quién llama por WhatsApp</string>

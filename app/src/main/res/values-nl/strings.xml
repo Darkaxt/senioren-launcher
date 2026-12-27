@@ -265,9 +265,6 @@
     <string name="settings_charge_reminder">Oplaadherinnering (22:00)</string>
     <string name="settings_group_system">Systeem &amp; Beheer</string>
     <string name="settings_version">Versie: %1$s</string>
-    <string name="settings_update_found">Nieuwe versie gevonden!</string>
-    <string name="settings_update_none">U heeft de nieuwste versie.</string>
-    <string name="settings_check_updates">CONTROLEER OP UPDATES</string>
     <string name="settings_advanced">Geavanceerde instellingen</string>
     <string name="settings_lock_menu">MENU VERGRENDELEN</string>
     <string name="settings_group_about">Over &amp; Privacy</string>
@@ -412,11 +409,7 @@
     <string name="sysperm_alarm_title">Exacte wekkers</string>
     <string name="sysperm_alarm_desc_senior">Zodat uw medicijnen exact op tijd gemeld worden.</string>
     <string name="sysperm_alarm_desc">Nodig om medicijn-herinneringen exact op tijd te laten afgaan.</string>
-    <string name="sysperm_install_title_senior">5. Updates ontvangen</string>
-    <string name="sysperm_install_title">Onbekende apps installeren</string>
-    <string name="sysperm_install_desc_senior">Zodat uw familie de app veilig kan vernieuwen.</string>
-    <string name="sysperm_install_desc">Nodig voor de automatische update-functie via HTTPS.</string>
-    <string name="sysperm_battery_title_senior">6. Altijd aan blijven</string>
+    <string name="sysperm_battery_title_senior">5. Altijd aan blijven</string>
     <string name="sysperm_battery_title">Batterij optimalisatie uit</string>
     <string name="sysperm_battery_desc_senior">Zodat de hulp-knop en valdetectie altijd werken.</string>
     <string name="sysperm_battery_desc">Voorkomt dat Android de app afsluit om stroom te besparen.</string>
@@ -645,8 +638,6 @@
     <string name="launcher_error_rustdesk">RustDesk niet gevonden</string>
     <string name="launcher_error_wifi">Kan wifi-instellingen niet openen</string>
     <string name="launcher_error_bluetooth">Kan bluetooth-instellingen niet openen</string>
-    <string name="update_download_title">Senioren Launcher Veiligheidsupdate</string>
-    <string name="update_download_desc">Nieuwe beveiligde versie %1$s</string>
     <string name="incall_announce">%1$s belt u.</string>
     <string name="incall_announce_unknown">U wordt gebeld.</string>
     <string name="whatsapp_call_listener">Zeggen wie er via WhatsApp belt</string>

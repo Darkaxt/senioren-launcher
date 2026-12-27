@@ -38,7 +38,7 @@ Restore settings the senior may have changed by accident.
 | **`#HELDER [1-10]`** | Sets screen brightness (scale 1-10). *Example: `#HELDER 10`* | If the screen is too dark to read. |
 | **`#SCHERM_TIJD [min]`**| Sets screen timeout (1, 2, 5, or MAX). *Example: `#SCHERM_TIJD 5`* | Keep screen on longer for easier reading. |
 | **`#RESTART`** | Restarts the Senior Launcher app. | To resolve minor UI glitches remotely. |
-| **`#UPDATE_CHECK`** | Forces the app to check for security updates. | Ensure latest Android 16 compatibility. |
+| **`#UPDATE`** | Approval of a new version. Sent by the caregivers' app only; refused as a text message. | A new version is on the family's server. |
 
 ---
 

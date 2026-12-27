@@ -55,13 +55,6 @@ fun SystemPermissionsSetupScreen(onNext: () -> Unit, isSenior: Boolean = false) 
             } else true
         )
     }
-    var canRequestPackageInstalls by remember {
-        mutableStateOf(
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.packageManager.canRequestPackageInstalls()
-            } else true
-        )
-    }
     var hasNotificationAccess by remember { mutableStateOf(false) }
 
     var isIgnoringBatteryOptimizations by remember {
@@ -82,9 +75,6 @@ fun SystemPermissionsSetupScreen(onNext: () -> Unit, isSenior: Boolean = false) 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     canScheduleExactAlarms = alarmManager.canScheduleExactAlarms()
                 }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    canRequestPackageInstalls = context.packageManager.canRequestPackageInstalls()
-                }
                 isIgnoringBatteryOptimizations = (context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager)
                     .isIgnoringBatteryOptimizations(context.packageName)
                 
@@ -98,7 +88,7 @@ fun SystemPermissionsSetupScreen(onNext: () -> Unit, isSenior: Boolean = false) 
     }
 
     val allGranted = canDrawOverlays && canUseFullScreenIntent && canScheduleExactAlarms && 
-                     hasNotificationAccess && isIgnoringBatteryOptimizations && canRequestPackageInstalls
+                     hasNotificationAccess && isIgnoringBatteryOptimizations
 
     Column(
         modifier = Modifier
@@ -210,22 +200,6 @@ fun SystemPermissionsSetupScreen(onNext: () -> Unit, isSenior: Boolean = false) 
         )
 
         Spacer(Modifier.height(16.dp))
-
-        PermissionRow(
-            title = stringResource(if (isSenior) R.string.sysperm_install_title_senior else R.string.sysperm_install_title),
-            description = stringResource(if (isSenior) R.string.sysperm_install_desc_senior else R.string.sysperm_install_desc),
-            isGranted = canRequestPackageInstalls,
-            icon = Icons.Default.SystemUpdate,
-            isSenior = isSenior,
-            onClick = {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
-                        data = Uri.parse("package:${context.packageName}")
-                    }
-                    context.startActivity(intent)
-                }
-            }
-        )
 
         PermissionRow(
             title = stringResource(if (isSenior) R.string.sysperm_battery_title_senior else R.string.sysperm_battery_title),
