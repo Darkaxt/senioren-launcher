@@ -10,6 +10,8 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * One shared Spanish voice for the whole app.
@@ -43,15 +45,16 @@ object Speaker {
         val onDone: (() -> Unit)?,
     )
 
-    /**
-     * Whoever is waiting on the utterance currently being spoken.
-     *
-     * Only one: a queued utterance behind it is the announcement, not the cue, and an interrupting
-     * one replaces it outright. Held here rather than per id so that flushing cannot leave a
-     * callback stranded.
-     */
+    /** Whoever is waiting for a sentence to end, by its id. Emptied when the sentences are dropped. */
+    private val waiting = ConcurrentHashMap<String, () -> Unit>()
+
+    /** The last sentence handed to the engine; the audio focus is given back when it ends. */
     @Volatile
-    private var onCurrentDone: (() -> Unit)? = null
+    private var lastId: String? = null
+    private val ids = AtomicLong()
+
+    /** True once the engine speaks at once, instead of keeping the sentence for later. */
+    val isReady: Boolean get() = ready
 
     fun init(context: Context) {
         if (tts != null) return
@@ -79,10 +82,10 @@ object Speaker {
             selectClearestSpanishVoice()
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {}
-                override fun onDone(utteranceId: String?) = finished()
+                override fun onDone(utteranceId: String?) = finished(utteranceId)
                 @Deprecated("Replaced by onError(String, int)", ReplaceWith(""))
-                override fun onError(utteranceId: String?) = finished()
-                override fun onError(utteranceId: String?, errorCode: Int) = finished()
+                override fun onError(utteranceId: String?) = finished(utteranceId)
+                override fun onError(utteranceId: String?, errorCode: Int) = finished(utteranceId)
             })
             while (pending.isNotEmpty()) {
                 val next = pending.removeFirst()
@@ -113,24 +116,27 @@ object Speaker {
         prepareAudio()
         // An interrupting utterance drops whatever was being spoken, so whoever was waiting on that
         // one is waiting on something that will never finish. Forget it rather than fire it late.
-        onCurrentDone = when {
-            utterance.onDone != null -> utterance.onDone
-            utterance.interrupt -> null
-            else -> onCurrentDone
-        }
+        if (utterance.interrupt) waiting.clear()
+        val id = "speaker-${ids.incrementAndGet()}"
+        lastId = id
+        utterance.onDone?.let { waiting[id] = it }
         val mode = if (utterance.interrupt) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-        tts?.speak(utterance.text, mode, null, "speaker-${System.currentTimeMillis()}")
+        if (tts?.speak(utterance.text, mode, null, id) != TextToSpeech.SUCCESS) {
+            Log.w(TAG, "the voice did not take the sentence")
+            finished(id)
+        }
     }
 
     /**
-     * The engine has stopped speaking. Reported on a binder thread, so the callback is handed to
-     * the main thread: the cover overlay's windows are what is usually waiting on it.
+     * The engine has stopped speaking this sentence. Reported on a binder thread, so it is dealt
+     * with on the main thread: the cover overlay's windows are what is usually waiting on it. A
+     * sentence that was replaced may still report late, and then ends nothing but itself.
      */
-    private fun finished() {
-        releaseAudio()
-        val callback = onCurrentDone ?: return
-        onCurrentDone = null
-        main.post(callback)
+    private fun finished(id: String?) {
+        main.post {
+            if (id == lastId) releaseAudio()
+            if (id != null) waiting.remove(id)?.invoke()
+        }
     }
 
     /**
@@ -193,8 +199,11 @@ object Speaker {
         focusRequest = null
     }
 
+    /** Silence, also for what was still waiting for the engine to start. */
     fun stop() {
-        onCurrentDone = null
+        pending.clear()
+        waiting.clear()
+        lastId = null
         tts?.stop()
         releaseAudio()
     }
@@ -204,7 +213,8 @@ object Speaker {
         tts = null
         ready = false
         isPrivate = false
-        onCurrentDone = null
+        waiting.clear()
+        lastId = null
         releaseAudio()
         pending.clear()
     }

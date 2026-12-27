@@ -1,0 +1,3 @@
+ring-tests
+L14
+The phone rings from the call service for as long as the call rings, and the name is said after the first ring

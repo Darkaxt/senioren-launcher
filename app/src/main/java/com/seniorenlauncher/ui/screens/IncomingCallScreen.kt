@@ -2,9 +2,6 @@ package com.seniorenlauncher.ui.screens
 
 import android.app.Activity
 import android.content.Context
-import android.media.AudioAttributes
-import android.media.Ringtone
-import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -127,36 +124,6 @@ fun IncomingCallScreen(onEnd: () -> Unit = {}) {
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
-            }
-        }
-    }
-
-    // --- Taak 3: Veilige Ringtone Cleanup ---
-    DisposableEffect(callState) {
-        var ringtone: Ringtone? = null
-        if (callState == Call.STATE_RINGING) {
-            try {
-                val notification = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-                ringtone = RingtoneManager.getRingtone(context, notification)
-                ringtone?.audioAttributes = AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
-                ringtone?.play()
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
-        
-        onDispose {
-            try {
-                if (ringtone?.isPlaying == true) {
-                    ringtone?.stop()
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            } finally {
-                ringtone = null
             }
         }
     }

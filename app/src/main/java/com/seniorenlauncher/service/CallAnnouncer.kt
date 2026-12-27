@@ -18,8 +18,9 @@ import kotlinx.coroutines.launch
  * She sees badly and hears badly, so the name is both spoken and shown; this is the spoken
  * half. The ringtone would otherwise drown it: on this handset the accessibility stream is
  * aliased to music, so audio focus does not duck STREAM_RING at all and the ring volume has
- * to be taken down for the sentence and put back afterwards. It repeats a few times because a
- * single announcement is easy to miss, and stops the moment the call stops ringing.
+ * to be taken down for the sentence and put back afterwards. The phone rings first, at full
+ * volume, and is only low while the voice is really speaking. The name is repeated a few times
+ * because a single announcement is easy to miss, and stops the moment the call stops ringing.
  *
  * One announcement at a time: a newer call replaces the older one, and only the current one may
  * stop the voice or give the ringer back. A fall countdown outranks it, and a phone that was put
@@ -30,7 +31,12 @@ import kotlinx.coroutines.launch
 object CallAnnouncer {
     private const val TAG = "CallAnnouncer"
     private const val ROUNDS = 4
-    private const val SENTENCE_MS = 2_800L
+
+    /** Ringing heard before the first name. */
+    private const val FIRST_RING_MS = 3_000L
+
+    /** The longest the ringer stays low for a voice that never says it has finished. */
+    private const val SENTENCE_MS = 5_000L
     private const val PAUSE_MS = 3_500L
     private const val CHECK_MS = 200L
 
@@ -45,22 +51,23 @@ object CallAnnouncer {
         // Asked again all along: she can be put on vibration, or fall, while it rings.
         val goesOn = { isRinging() && !VolumeGuard.isQuiet && !FallAlarm.isRunning }
         if (!goesOn()) return
-        // Without a voice that works offline her callers' names would go to a speech server.
-        val text = callerName?.takeIf { Speaker.isPrivate }
-            ?.let { context.getString(R.string.incall_announce, it) }
-            ?: context.getString(R.string.incall_announce_unknown)
-
         val me = Any()
         owner = me
         job = scope.launch {
             try {
                 for (round in 1..ROUNDS) {
-                    if (!goesOn()) break
+                    if (!lasts(if (round == 1) FIRST_RING_MS else PAUSE_MS, goesOn)) break
+                    // An engine still starting would say it later, over whatever is going on then.
+                    if (!Speaker.isReady) continue
+                    // Without a voice that works offline her callers' names would go to a speech server.
+                    val text = callerName?.takeIf { Speaker.isPrivate }
+                        ?.let { context.getString(R.string.incall_announce, it) }
+                        ?: context.getString(R.string.incall_announce_unknown)
                     VolumeGuard.lowerRinger(context, true)
-                    Speaker.say(text)
-                    val heard = lasts(SENTENCE_MS, goesOn)
+                    var spoken = false
+                    Speaker.say(text) { spoken = true }
+                    lasts(SENTENCE_MS) { goesOn() && !spoken }
                     VolumeGuard.lowerRinger(context, false)
-                    if (!heard || round == ROUNDS || !lasts(PAUSE_MS, goesOn)) break
                 }
             } catch (e: CancellationException) {
                 throw e

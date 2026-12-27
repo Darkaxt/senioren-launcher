@@ -79,8 +79,11 @@ class SeniorInCallService : InCallService() {
     /** Every call the phone has, filtered or not. Main thread only, like all of telecom's callbacks. */
     private val live = LinkedHashSet<Call>()
 
-    /** The ones that passed the filters and are hers to see. */
-    private val shown = LinkedHashSet<Call>()
+    /** The ones that passed the filters and are hers to see, with the name to say. */
+    private val shown = LinkedHashMap<Call, String?>()
+
+    /** The call the phone is ringing for. */
+    private var ringing: Call? = null
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -92,6 +95,7 @@ class SeniorInCallService : InCallService() {
                 setAudioRoute(CallAudioState.ROUTE_SPEAKER)
                 forceSpeakerOnNextCall = false
             }
+            ringIfNeeded()
             if (call == null || call !in shown) return
             // Whichever call she is talking on has the screen; what the other one does is not shown.
             if (state == Call.STATE_ACTIVE) _currentCall.value = call
@@ -157,14 +161,12 @@ class SeniorInCallService : InCallService() {
         }
 
     private fun show(call: Call, callerName: String?) {
-        shown += call
+        shown[call] = callerName
         _audioState.value = callAudioState
         _currentCall.value = call
         _callState.value = call.state
 
-        if (call.state == Call.STATE_RINGING) {
-            CallAnnouncer.announce(this, callerName) { call in live && call.state == Call.STATE_RINGING }
-        }
+        ringIfNeeded()
 
         // With the cover shut, emporia's cover screen is in front and its green and red
         // domes are what she presses to answer. Bringing our own call UI up would push it
@@ -194,14 +196,33 @@ class SeniorInCallService : InCallService() {
         live -= call
         shown -= call
         if (_currentCall.value === call) {
-            val next = shown.lastOrNull()
+            val next = shown.keys.lastOrNull()
             _currentCall.value = next
             _callState.value = next?.state ?: Call.STATE_DISCONNECTED
         }
         callsChanged()
     }
 
+    /**
+     * Ring for a call she may answer, whatever screen is in front, and say who it is. Not during
+     * another call: telecom plays its own call waiting tone there, and a voice on top would cost
+     * her what she is listening to. When that call ends, the waiting one starts from its first ring.
+     */
+    private fun ringIfNeeded() {
+        val talking = live.any { it.state == Call.STATE_ACTIVE || it.state == Call.STATE_DIALING }
+        val next = if (talking) null else shown.keys.lastOrNull { it.state == Call.STATE_RINGING }
+        if (next === ringing) return
+        ringing = next
+        if (next == null) {
+            CallRinger.stop()
+        } else {
+            CallRinger.start(this)
+            CallAnnouncer.announce(this, shown[next]) { ringing === next }
+        }
+    }
+
     private fun callsChanged() {
+        ringIfNeeded()
         isBusy = live.isNotEmpty()
         CoverOverlay.phoneCallsChanged(this)
     }
